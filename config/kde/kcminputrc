@@ -1,0 +1,5 @@
+[Libinput][2362][8200][ASUP1205:00 093A:2008 Touchpad]
+Enabled=true
+
+[Mouse]
+cursorTheme=ArchCursorTheme

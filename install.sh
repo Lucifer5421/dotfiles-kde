@@ -1,0 +1,376 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Dotfiles KDE Plasma installer (Fedora / Ubuntu / Arch)
+# - GUI selection with kdialog/zenity (fallback to terminal checklist)
+# - Wallpaper-selector deps are MANDATORY (cannot be deselected)
+# - Other items are preselected and can be deselected
+
+REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+LOG_FILE="/tmp/dotfiles-kde-install.log"
+: > "$LOG_FILE"
+
+# ------------------------- utils -------------------------
+have() { command -v "$1" >/dev/null 2>&1; }
+log() { printf '%s\n' "$*" | tee -a "$LOG_FILE" >&2; }
+die() { log "ERROR: $*"; exit 1; }
+
+need_sudo() {
+  if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
+    have sudo || die "Necesitas sudo."
+    sudo -v
+  fi
+}
+
+detect_pm() {
+  if have pacman; then echo pacman; return; fi
+  if have dnf; then echo dnf; return; fi
+  if have apt-get; then echo apt; return; fi
+  echo unknown
+}
+
+PM="$(detect_pm)"
+[[ "$PM" != unknown ]] || die "Distro no soportada (necesito pacman, dnf o apt)."
+
+# ------------------------- UI -------------------------
+UI="term"
+if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+  if have kdialog; then UI="kdialog"; elif have zenity; then UI="zenity"; fi
+fi
+
+info_box() {
+  local title="$1" msg="$2"
+  case "$UI" in
+    kdialog) kdialog --title "$title" --msgbox "$msg" ;;
+    zenity)  zenity --info --title="$title" --text="$msg" --width=520 ;;
+    *)       printf '\n=== %s ===\n%s\n\n' "$title" "$msg" ;;
+  esac
+}
+
+error_box() {
+  local title="$1" msg="$2"
+  case "$UI" in
+    kdialog) kdialog --title "$title" --error "$msg" ;;
+    zenity)  zenity --error --title="$title" --text="$msg" --width=520 ;;
+    *)       printf '\n[ERROR] %s\n%s\n' "$title" "$msg" >&2 ;;
+  esac
+}
+
+yesno() {
+  local title="$1" msg="$2"
+  case "$UI" in
+    kdialog) kdialog --title "$title" --yesno "$msg" ;;
+    zenity)  zenity --question --title="$title" --text="$msg" --width=520 ;;
+    *)
+      printf '%s [s/N]: ' "$msg"
+      read -r ans
+      [[ "$ans" =~ ^[sSyY]$ ]]
+      ;;
+  esac
+}
+
+# checklist: outputs selected tags (one per line)
+# args: title text  tag1 desc1 on/off  tag2 desc2 on/off ...
+checklist() {
+  local title="$1" text="$2"; shift 2
+  case "$UI" in
+    kdialog)
+      local args=()
+      while [[ $# -gt 0 ]]; do
+        local tag="$1" desc="$2" state="$3"; shift 3
+        local on=off; [[ "$state" == "on" ]] && on=on
+        args+=("$tag" "$desc" "$on")
+      done
+      # returns quoted items separated by spaces
+      local out
+      out=$(kdialog --title "$title" --checklist "$text" "${args[@]}") || return 1
+      # kdialog returns: "tag1" "tag2"
+      echo "$out" | tr ' ' '\n' | tr -d '"'
+      ;;
+    zenity)
+      local args=()
+      while [[ $# -gt 0 ]]; do
+        local tag="$1" desc="$2" state="$3"; shift 3
+        local on=FALSE; [[ "$state" == "on" ]] && on=TRUE
+        args+=("$on" "$tag" "$desc")
+      done
+      local out
+      out=$(zenity --list --checklist --title="$title" --text="$text" \
+        --column="Instalar" --column="Item" --column="Descripción" \
+        --width=760 --height=520 "${args[@]}") || return 1
+      echo "$out" | tr '|' '\n'
+      ;;
+    term)
+      # simple terminal preselected checklist
+      echo "$text" >&2
+      local selected=()
+      while [[ $# -gt 0 ]]; do
+        local tag="$1" desc="$2" state="$3"; shift 3
+        local def="S"; [[ "$state" == "off" ]] && def="N"
+        printf '  [%s] %s - %s (s/n, Enter=%s): ' "$tag" "$desc" "$def" "$def" >&2
+        read -r ans
+        if [[ -z "$ans" ]]; then ans="$def"; fi
+        if [[ "$ans" =~ ^[sSyY]$ ]]; then echo "$tag"; fi
+      done
+      ;;
+  esac
+}
+
+# ------------------------- package mapping -------------------------
+# Prints package names for current PM for a given logical item.
+pkgs_for() {
+  local item="$1"
+  case "$item" in
+    core_wallpaper)
+      case "$PM" in
+        pacman) echo "flatpak sqlite imagemagick qt6-tools python-gobject gtk3 gtk-layer-shell curl unzip" ;;
+        dnf)    echo "flatpak sqlite ImageMagick qt6-qttools python3-gobject gtk3 gtk-layer-shell curl unzip" ;;
+        apt)    echo "flatpak sqlite3 imagemagick qt6-tools-dev-tools python3-gi gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1 curl unzip" ;;
+      esac
+      ;;
+    kitty)
+      case "$PM" in pacman) echo "kitty"; dnf) echo "kitty"; apt) echo "kitty"; esac ;;
+    dolphin)
+      case "$PM" in pacman) echo "dolphin"; dnf) echo "dolphin"; apt) echo "dolphin"; esac ;;
+    brave)
+      case "$PM" in pacman) echo "brave-bin"; dnf) echo "brave-browser"; apt) echo "brave-browser"; esac ;;
+    zshstack)
+      case "$PM" in pacman) echo "zsh starship"; dnf) echo "zsh starship"; apt) echo "zsh"; esac ;;
+    cli)
+      case "$PM" in pacman) echo "fastfetch eza bat"; dnf) echo "fastfetch eza bat"; apt) echo "fastfetch bat"; esac ;;
+    spectacle)
+      case "$PM" in pacman) echo "spectacle"; dnf) echo "spectacle"; apt) echo "spectacle"; esac ;;
+  esac
+}
+
+install_pkgs() {
+  local pkgs=("$@")
+  [[ ${#pkgs[@]} -gt 0 ]] || return 0
+  log "Instalando paquetes: ${pkgs[*]}"
+  case "$PM" in
+    pacman)
+      # try to install; ignore missing (AUR not handled automatically)
+      sudo pacman -S --needed --noconfirm "${pkgs[@]}" 2>&1 | tee -a "$LOG_FILE" || true
+      ;;
+    dnf)
+      sudo dnf install -y "${pkgs[@]}" 2>&1 | tee -a "$LOG_FILE" || true
+      ;;
+    apt)
+      sudo apt-get update 2>&1 | tee -a "$LOG_FILE" || true
+      sudo apt-get install -y "${pkgs[@]}" 2>&1 | tee -a "$LOG_FILE" || true
+      ;;
+  esac
+}
+
+ensure_flathub() {
+  if ! have flatpak; then return 0; fi
+  if ! flatpak remotes --columns=name 2>/dev/null | grep -qx flathub; then
+    log "Agregando Flathub..."
+    sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo 2>&1 | tee -a "$LOG_FILE" || true
+  fi
+}
+
+install_flatpak_app() {
+  local app="$1"
+  have flatpak || { log "flatpak no disponible, omito $app"; return 0; }
+  ensure_flathub
+  log "Instalando flatpak: $app"
+  sudo flatpak install -y flathub "$app" 2>&1 | tee -a "$LOG_FILE" || flatpak install -y --user flathub "$app" 2>&1 | tee -a "$LOG_FILE" || true
+}
+
+# ------------------------- install actions -------------------------
+backup_if_exists() {
+  local target="$1"
+  if [[ -e "$target" && ! -L "$target" ]]; then
+    local bak="${target}.bak-$(date +%Y%m%d-%H%M%S)"
+    mv "$target" "$bak"
+    log "Backup: $bak"
+  fi
+}
+
+install_wallpaper_selector() {
+  log "== Instalando selector de fondos (OBLIGATORIO) =="
+  # deps
+  local deps; deps=$(pkgs_for core_wallpaper)
+  install_pkgs $deps
+
+  # kde-material-you-colors (name differs)
+  case "$PM" in
+    pacman)
+      if have yay; then yay -S --needed --noconfirm kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true
+      elif have paru; then paru -S --needed --noconfirm kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true
+      else log "AVISO: instala kde-material-you-colors desde AUR (yay/paru)."; fi
+      ;;
+    dnf|apt)
+      if ! have kde-material-you-colors; then
+        log "Instalando kde-material-you-colors (pip)..."
+        if have python3; then python3 -m pip install --user --upgrade kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true; fi
+        export PATH="$HOME/.local/bin:$PATH"
+      fi
+      ;;
+  esac
+
+  # Waywallen
+  install_flatpak_app org.waywallen.waywallen
+
+  # scripts
+  mkdir -p "$HOME/.local/bin"
+  install -m 0755 "$REPO_DIR/local/bin/select_wallpaper.sh" "$HOME/.local/bin/select_wallpaper.sh"
+  install -m 0755 "$REPO_DIR/local/bin/wallpaper_colors.sh" "$HOME/.local/bin/wallpaper_colors.sh"
+  install -m 0755 "$REPO_DIR/local/bin/wallpaper_picker.sh" "$HOME/.local/bin/wallpaper_picker.sh"
+  install -m 0755 "$REPO_DIR/local/bin/wallpaper_picker.py" "$HOME/.local/bin/wallpaper_picker.py"
+  install -m 0755 "$REPO_DIR/local/bin/wallpaper_picker_rofi.sh" "$HOME/.local/bin/wallpaper_picker_rofi.sh"
+
+  # autostart
+  mkdir -p "$HOME/.config/autostart"
+  install -m 0644 "$REPO_DIR/config/autostart/org.waywallen.waywallen.desktop" "$HOME/.config/autostart/org.waywallen.waywallen.desktop"
+
+  # apply shortcut now (Meta+Ctrl) and Meta+E for dolphin
+  apply_shortcuts
+
+  log "Selector de fondos instalado. Atajo: Ctrl+Meta"
+}
+
+apply_shortcuts() {
+  # Write/merge minimal shortcuts via kwriteconfig6/5
+  local kw=()
+  if have kwriteconfig6; then kw=(kwriteconfig6); elif have kwriteconfig5; then kw=(kwriteconfig5); fi
+  if [[ ${#kw[@]} -gt 0 ]]; then
+    log "Aplicando atajos de teclado (KDE)..."
+    "${kw[@]}" --file kglobalshortcutsrc --group services --group org.kde.dolphin.desktop --key _launch "Meta+E" || true
+    # custom command for wallpaper selector (Ctrl+Meta). Stored as a service-like entry.
+    "${kw[@]}" --file kglobalshortcutsrc --group services --group net.local.select_wallpaper.sh.desktop --key _launch "Meta+Ctrl" || true
+  else
+    # Fallback: copy full config file (safe ones) if kwriteconfig not present
+    mkdir -p "$HOME/.config"
+    cp -f "$REPO_DIR/config/kde/kglobalshortcutsrc" "$HOME/.config/kglobalshortcutsrc" || true
+  fi
+
+  # create a .desktop so the shortcut target exists
+  mkdir -p "$HOME/.local/share/applications"
+  cat > "$HOME/.local/share/applications/net.local.select_wallpaper.sh.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Selector de fondos (Waywallen)
+Exec=$HOME/.local/bin/select_wallpaper.sh
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Utility;
+EOF
+
+  # reload shortcuts if possible
+  if have kquitapp6; then kquitapp6 kglobalaccel >/dev/null 2>&1 || true; fi
+  if have kglobalaccel6; then kglobalaccel6 >/dev/null 2>&1 & fi
+}
+
+install_kitty_config() {
+  log "== Instalando Kitty + config =="
+  install_pkgs $(pkgs_for kitty)
+  mkdir -p "$HOME/.config/kitty"
+  install -m 0644 "$REPO_DIR/config/kitty/kitty.conf" "$HOME/.config/kitty/kitty.conf"
+  install -m 0644 "$REPO_DIR/config/kitty/colors.conf" "$HOME/.config/kitty/colors.conf"
+  install -m 0644 "$REPO_DIR/config/kitty/current-theme.conf" "$HOME/.config/kitty/current-theme.conf"
+  log "Kitty lista (Ctrl+Enter para abrirla si configuras el atajo)."
+}
+
+install_safe_kde_configs() {
+  log "== Aplicando configs KDE (seguras) =="
+  mkdir -p "$HOME/.config"
+  for f in kglobalshortcutsrc kwinrc kcminputrc ksmserverrc powermanagementprofilesrc; do
+    if [[ -f "$REPO_DIR/config/kde/$f" ]]; then
+      backup_if_exists "$HOME/.config/$f"
+      install -m 0644 "$REPO_DIR/config/kde/$f" "$HOME/.config/$f"
+    fi
+  done
+  # Ensure Meta+E -> Dolphin and Ctrl+Meta -> wallpaper selector
+  apply_shortcuts
+}
+
+install_dolphin() { install_pkgs $(pkgs_for dolphin); }
+install_brave() {
+  case "$PM" in
+    pacman) install_pkgs brave-bin ;;
+    dnf)
+      if ! rpm -q brave-browser >/dev/null 2>&1; then
+        sudo dnf install -y dnf-plugins-core 2>&1 | tee -a "$LOG_FILE" || true
+        sudo dnf config-manager --add-repo https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo 2>&1 | tee -a "$LOG_FILE" || true
+        sudo rpm --import https://brave-browser-rpm-release.s3.brave.com/brave-core.asc 2>&1 | tee -a "$LOG_FILE" || true
+      fi
+      install_pkgs brave-browser
+      ;;
+    apt)
+      if ! have brave-browser; then
+        sudo apt-get install -y curl 2>&1 | tee -a "$LOG_FILE" || true
+        sudo curl -fsSLo /usr/share/keyrings/brave-browser-archive-keyring.gpg https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg 2>&1 | tee -a "$LOG_FILE" || true
+        echo "deb [signed-by=/usr/share/keyrings/brave-browser-archive-keyring.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main" | sudo tee /etc/apt/sources.list.d/brave-browser-release.list >/dev/null
+        sudo apt-get update 2>&1 | tee -a "$LOG_FILE" || true
+      fi
+      install_pkgs brave-browser
+      ;;
+  esac
+}
+
+install_zshstack() {
+  install_pkgs $(pkgs_for zshstack)
+  # powerlevel10k best-effort
+  case "$PM" in
+    pacman) install_pkgs zsh-theme-powerlevel10k || true ;;
+    dnf) install_pkgs zsh-theme-powerlevel10k || true ;;
+    apt) log "Tip: en Ubuntu instala powerlevel10k desde su repo o p10k (manual).";;
+  esac
+}
+
+install_cli() { install_pkgs $(pkgs_for cli); }
+install_spectacle() { install_pkgs $(pkgs_for spectacle); }
+
+download_wallpapers() {
+  local dest="$HOME/Pictures/Wallpapers"
+  if [[ -x "$REPO_DIR/scripts/download-wallpapers.sh" ]]; then
+    bash "$REPO_DIR/scripts/download-wallpapers.sh" "$dest" 2>&1 | tee -a "$LOG_FILE" || \
+      log "No se pudieron descargar los wallpapers (revisa la URL del release). Puedes hacerlo luego: scripts/download-wallpapers.sh"
+  fi
+}
+
+# ------------------------- main -------------------------
+main() {
+  need_sudo
+
+  info_box "Dotfiles KDE Plasma" "Se detectó gestor: ${PM}.\n\nSe instalará SIEMPRE (obligatorio, no desmarcable):\n- Selector de fondos (Waywallen + scripts + colores Material You)\n- Atajo: Ctrl+Meta (selector de fondos)\n- Atajo: Meta+E (Dolphin, gestor de archivos)\n\nLuego podrás elegir (preseleccionado) qué más instalar."
+
+  # Mandatory block (cannot be deselected)
+  if ! yesno "Obligatorio" "Instalar ahora el selector de fondos y sus dependencias (OBLIGATORIO)?\n\nEsto NO se puede desmarcar porque tus scripts lo necesitan."; then
+    info_box "Cancelado" "No se instaló nada. (El bloque del selector de fondos es obligatorio)."
+    exit 0
+  fi
+
+  # Optional selectable items
+  local selected
+  selected=$(checklist "Componentes opcionales (preseleccionados)" \
+    "Marca lo que quieras instalar. Puedes desmarcar lo que no quieras.\n(El selector de fondos ya es obligatorio y se instalará sí o sí.)" \
+    "kitty"      "Kitty + mi configuración (Ctrl+Enter recomendado)" on \
+    "dolphin"    "Dolphin (gestor de archivos, Meta+E)" on \
+    "kdeconfigs" "Aplicar configs KDE seguras (atajos/kwin/input/session/power)" on \
+    "wallpapers" "Descargar mis wallpapers (release del repo)" on \
+    "zsh"        "Zsh + Starship + Powerlevel10k (shell/prompt)" on \
+    "cli"        "Utilidades CLI (fastfetch, eza, bat)" on \
+    "brave"      "Brave browser (Alt+R)" off \
+    "spectacle"  "Spectacle (capturas de pantalla KDE)" on \
+  ) || selected=""
+
+  # Always install mandatory
+  install_wallpaper_selector
+
+  # Process optional selections
+  if echo "$selected" | grep -qx "kdeconfigs"; then install_safe_kde_configs; fi
+  if echo "$selected" | grep -qx "dolphin"; then install_dolphin; fi
+  if echo "$selected" | grep -qx "kitty"; then install_kitty_config; fi
+  if echo "$selected" | grep -qx "zsh"; then install_zshstack; fi
+  if echo "$selected" | grep -qx "cli"; then install_cli; fi
+  if echo "$selected" | grep -qx "brave"; then install_brave; fi
+  if echo "$selected" | grep -qx "spectacle"; then install_spectacle; fi
+  if echo "$selected" | grep -qx "wallpapers"; then download_wallpapers; fi
+
+  info_box "Listo" "Instalación terminada.\n\nAtajos:\n- Ctrl+Meta: selector de fondos (Waywallen)\n- Meta+E: Dolphin (archivos)\n- Ctrl+Enter: Kitty (si la configuraste como atajo)\n\nLog: $LOG_FILE\n\nNota: en Ubuntu/Fedora puede que 'kde-material-you-colors' se instale por pip (~/.local/bin). Asegúrate de tener ~/.local/bin en PATH."
+}
+
+main "$@"

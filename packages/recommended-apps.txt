@@ -1,0 +1,21 @@
+# Apps recomendadas (las que uso). Marca/desmarca en el instalador.
+# Nombre | Para qué sirve
+brave-browser (brave-bin)        - Navegador web
+kitty                            - Terminal GPU (atajo: Ctrl+Enter)
+dolphin                          - Gestor de archivos KDE (atajo: Meta+E)
+spectacle                        - Capturas de pantalla KDE
+ark                              - Compresor/descompresor
+gwenview / loupe                 - Visor de imágenes
+vlc / mpv                        - Reproductor de video
+okular                           - Visor de PDF
+kate                             - Editor de texto KDE
+filelight                        - Uso de disco
+partitionmanager                 - Gestión de particiones
+steam                            - Juegos
+obs-studio                       - Grabación/streaming
+kooha                            - Grabador de pantalla simple
+qbittorrent                      - Cliente torrents
+onlyoffice                       - Ofimática
+upscayl                          - Escalar imágenes con IA
+zsh + powerlevel10k + starship   - Shell y prompt
+fastfetch eza bat                - Utilidades CLI

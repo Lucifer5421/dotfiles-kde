@@ -1,0 +1,17 @@
+# backups / caches
+*.bak
+*.bak-*
+*.old
+*.log
+__pycache__/
+.cache/
+# machine-specific KDE outputs (do not publish)
+config/kde/plasma-org.kde.plasma.desktop-appletsrc
+config/kde/kwinoutputconfig.json
+config/kde/*~
+# secrets
+*.env
+.env
+# large local downloads
+/wallpapers/
+*.zip.tmp
