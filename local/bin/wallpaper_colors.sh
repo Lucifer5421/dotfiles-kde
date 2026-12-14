@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 CFG="$HOME/.var/app/org.waywallen.waywallen/config/waywallen/config.toml"
 DB="$HOME/.var/app/org.waywallen.waywallen/data/waywallen/waywallen-v2.db"
-WALLPAPERS_DIR="${WALLPAPERS_DIR:-$HOME/fondos}"
+# Directorio donde guardas wallpapers (ajusta si usas otra ruta)
+WALLPAPERS_DIR="${WALLPAPERS_DIR:-$HOME/Pictures/Wallpapers}"
+[ -d "$WALLPAPERS_DIR" ] || WALLPAPERS_DIR="$HOME/fondos"
 
 command -v sqlite3 >/dev/null 2>&1 || { echo "Falta sqlite3" >&2; exit 1; }
-command -v convert >/dev/null 2>&1 || { echo "Falta ImageMagick (convert)" >&2; exit 1; }
-command -v kde-material-you-colors >/dev/null 2>&1 || { echo "Falta kde-material-you-colors" >&2; exit 1; }
+command -v convert >/dev/null 2>&1 || command -v magick >/dev/null 2>&1 || { echo "Falta ImageMagick (convert/magick)" >&2; exit 1; }
+command -v kde-material-you-colors >/dev/null 2>&1 || { echo "Falta kde-material-you-colors (instálalo con pip: python3 -m pip install --user kde-material-you-colors)" >&2; exit 1; }
 
 ID="${1:-$(grep -m1 '^last_wallpaper' "$CFG" 2>/dev/null | sed 's/[^0-9]//g')}"
 [ -n "$ID" ] || exit 1
