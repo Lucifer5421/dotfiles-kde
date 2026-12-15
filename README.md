@@ -54,7 +54,7 @@ No se incluyen configs específicas de mi máquina (layouts de panel/monitores) 
 ## 🚀 Instalación (recomendada)
 
 ```bash
-git clone https://github.com/Lucifer516-sudoer/dotfiles-kde.git
+git clone https://github.com/Lucifer5421/dotfiles-kde.git
 cd dotfiles-kde
 chmod +x install.sh
 ./install.sh

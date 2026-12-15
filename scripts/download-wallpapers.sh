@@ -3,7 +3,7 @@ set -euo pipefail
 # Descarga los wallpapers del release del repo.
 # Uso: scripts/download-wallpapers.sh [DEST_DIR]
 DEST_DIR="${1:-$HOME/Pictures/Wallpapers}"
-REPO_URL_DEFAULT="https://github.com/Lucifer516-sudoer/dotfiles-kde"
+REPO_URL_DEFAULT="https://github.com/Lucifer5421/dotfiles-kde"
 REPO_URL="${REPO_URL:-$REPO_URL_DEFAULT}"
 ZIP_URL="${WALLPAPERS_URL:-$REPO_URL/releases/latest/download/wallpapers.zip}"
 
