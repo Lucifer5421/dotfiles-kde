@@ -129,17 +129,47 @@ pkgs_for() {
       esac
       ;;
     kitty)
-      case "$PM" in pacman) echo "kitty"; dnf) echo "kitty"; apt) echo "kitty"; esac ;;
+      case "$PM" in
+        pacman) echo "kitty" ;;
+        dnf)    echo "kitty" ;;
+        apt)    echo "kitty" ;;
+      esac
+      ;;
     dolphin)
-      case "$PM" in pacman) echo "dolphin"; dnf) echo "dolphin"; apt) echo "dolphin"; esac ;;
+      case "$PM" in
+        pacman) echo "dolphin" ;;
+        dnf)    echo "dolphin" ;;
+        apt)    echo "dolphin" ;;
+      esac
+      ;;
     brave)
-      case "$PM" in pacman) echo "brave-bin"; dnf) echo "brave-browser"; apt) echo "brave-browser"; esac ;;
+      case "$PM" in
+        pacman) echo "brave-bin" ;;
+        dnf)    echo "brave-browser" ;;
+        apt)    echo "brave-browser" ;;
+      esac
+      ;;
     zshstack)
-      case "$PM" in pacman) echo "zsh starship"; dnf) echo "zsh starship"; apt) echo "zsh"; esac ;;
+      case "$PM" in
+        pacman) echo "zsh starship" ;;
+        dnf)    echo "zsh starship" ;;
+        apt)    echo "zsh" ;;
+      esac
+      ;;
     cli)
-      case "$PM" in pacman) echo "fastfetch eza bat"; dnf) echo "fastfetch eza bat"; apt) echo "fastfetch bat"; esac ;;
+      case "$PM" in
+        pacman) echo "fastfetch eza bat" ;;
+        dnf)    echo "fastfetch eza bat" ;;
+        apt)    echo "fastfetch bat" ;;
+      esac
+      ;;
     spectacle)
-      case "$PM" in pacman) echo "spectacle"; dnf) echo "spectacle"; apt) echo "spectacle"; esac ;;
+      case "$PM" in
+        pacman) echo "spectacle" ;;
+        dnf)    echo "spectacle" ;;
+        apt)    echo "spectacle" ;;
+      esac
+      ;;
   esac
 }
 
