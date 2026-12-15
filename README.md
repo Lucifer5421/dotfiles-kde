@@ -10,23 +10,38 @@ Mis configuraciones de **KDE Plasma** (portables para Fedora / Ubuntu / Arch) + 
 
 [▶ Ver video completo (mp4)](assets/dotfile.mp4) · [webm](assets/dotfile.webm)
 
-## ⌨️ Atajos de teclado
+## ⌨️ Atajos de teclado (globales KDE)
 
 | Atajo | Acción |
 |---|---|
 | `Ctrl + Meta` | **Selector de fondos** (abre Waywallen y aplica colores Material You automáticamente) — *obligatorio* |
-| `Meta + E` | **Gestor de archivos** (Dolphin) |
 | `Ctrl + Enter` | Abrir **Kitty** (terminal) |
+| `Meta + E` | **Gestor de archivos** (Dolphin) |
+| `Ctrl + Shift + X` | Abrir **Glassy Music** (reproductor, opcional descargable) |
 | `Alt + R` | Abrir **Brave** (opcional) |
-| `Ctrl + Shift + X` | Abrir Glassy Music (opcional, si lo usas) |
 
-### Atajos dentro de Kitty (incluidos en mi config)
-- `Ctrl + Shift + H` — buscar en el historial (scrollback)
-- `Ctrl + Shift + P` luego `U` — hints para abrir URLs
-- `Ctrl + Shift + P` luego `F` — hints para copiar rutas
-- `Ctrl + Shift + L` — cambiar layout
-- `Ctrl + Flechas` — moverte entre splits
-- `Ctrl + +/- / 0` — zoom de fuente
+> Los atajos globales se aplican con `kwriteconfig` y se recarga `kglobalaccel`. Si alguno no aparece, cierra sesión y vuelve a entrar.
+
+### Atajos dentro de Kitty (mi config real)
+
+| Atajo | Acción |
+|---|---|
+| `Ctrl + Shift + Enter` | Nueva ventana en la misma carpeta |
+| `Ctrl + Shift + T` | Nueva pestaña en la misma carpeta |
+| `Ctrl + D` | Cerrar terminal/sesión (EOF del shell, por defecto) |
+| `Ctrl + Shift + Z` | Toggle layout stack (zoom del split) |
+| `Ctrl + Shift + L` | Siguiente layout |
+| `Ctrl + Shift + H` | Buscar en historial (scrollback) |
+| `Ctrl + Shift + E` | Nueva ventana con vim |
+| `Ctrl + Flechas` | Moverse entre ventanas/splits |
+| `Ctrl + +/- / 0` | Zoom de fuente / reset |
+| `F1/F2` | Copiar / pegar (buffer a) |
+| `F3/F4` | Copiar / pegar (buffer b) |
+| `Ctrl + Shift + P` luego `u` | Hints para abrir URLs |
+| `Ctrl + Shift + P` luego `f` | Hints para rutas de archivos |
+| `Ctrl + Shift + P` luego `l` | Hints para líneas |
+| `Ctrl + Shift + P` luego `h` | Hints para hashes |
+| `Ctrl + Shift + P` luego `w` | Hints para palabras |
 
 ## 🖼️ Selector de fondos (cómo funciona)
 
@@ -42,14 +57,17 @@ Scripts en `local/bin/`:
 
 ## 📦 Qué incluye
 
-- `config/kitty/` — mi configuración de Kitty para KDE (tema, opacidad, atajos).
-- `config/kde/` — configs KDE **seguras/portables**: `kglobalshortcutsrc`, `kwinrc`, `kcminputrc`, `ksmserverrc`, `powermanagementprofilesrc`.
+- `config/kitty/` — mi configuración de Kitty para KDE (tema YsDark, opacidad, atajos) **idéntica a la de mi máquina**.
+- `config/kde/` — configs KDE portables:
+  - **Seguras/base:** `kglobalshortcutsrc`, `kwinrc`, `kcminputrc`, `ksmserverrc`, `powermanagementprofilesrc`
+  - **Layout (opcional):** `plasma-org.kde.plasma.desktop-appletsrc`, `plasmashellrc`, `plasmarc` (paneles/barras como mi máquina)
+  - **Tema global/apariencia (opcional):** `kdeglobals`, `kwinrc` (Darkly), `kcminputrc` (cursor), `ksplashrc`, `plasmarc` (Ant-Dark), `gtk3-settings.ini`
 - `config/autostart/` — autostart de Waywallen.
 - `local/bin/` — scripts del selector de fondos.
 - `scripts/download-wallpapers.sh` — descarga mis wallpapers desde el Release.
 - `packages/` — lista de mis programas instalados (referencia).
 
-No se incluyen configs específicas de mi máquina (layouts de panel/monitores) ni secretos.
+> Nota: el layout de paneles/relojes y el tema global se aplican como **opciones** (preseleccionadas) porque dependen de temas/iconos/plasmoids instalados. Si falta algún tema/icono, Plasma usa el predeterminado.
 
 ## 🚀 Instalación (recomendada)
 
@@ -63,7 +81,23 @@ chmod +x install.sh
 El instalador detecta tu distro (Fedora/Ubuntu/Arch), muestra una **ventana** (kdialog/zenity) con opciones **preseleccionadas**:
 
 - **OBLIGATORIO (no se puede desmarcar):** selector de fondos + dependencias + atajo `Ctrl+Meta`.
-- **Opcional (desmarcable):** Kitty + config, configs KDE seguras, Dolphin, zsh/starship/powerlevel10k, utilidades CLI, Brave, Spectacle, **descargar mis wallpapers**.
+- **Opcional (preseleccionado, desmarcable):**
+  - Kitty + mi config (idéntica)
+  - Layout de paneles/barras/relojes como mi máquina
+  - Tema global/apariencia (Ant-Dark, Darkly, iconos Vivid-Glassy-Dark, cursor Arch, splash)
+  - Configs KDE seguras (atajos/kwin/input/session)
+  - Dolphin (`Meta+E`)
+  - **Glassy Music** (NanKill, descarga desde GitHub, `Ctrl+Shift+X`)
+  - Descargar mis wallpapers (Release)
+  - zsh + starship/powerlevel10k, utilidades CLI, Brave, Spectacle
+
+### Si lo actualizas (importante)
+```bash
+cd ~/dotfiles-kde
+git pull
+chmod +x install.sh scripts/download-wallpapers.sh
+./install.sh
+```
 
 ## 🖼️ Wallpapers
 
@@ -74,6 +108,18 @@ cd ~/dotfiles-kde
 ./scripts/download-wallpapers.sh ~/Pictures/Wallpapers
 ```
 
+## 🎵 Glassy Music (opcional, descargable)
+
+El instalador puede descargar **Glassy Music (NanKill)** desde el release oficial de GitHub (`NanKillBro/glassy-music-nankill`), lo instala en `~/.local/share/glassy-music-nankill/` y crea el lanzador `~/.local/bin/glassy-music` + acceso de menú.
+
+- Atajo: `Ctrl + Shift + X`
+
+## 🎨 Tema global (opcional)
+
+La opción “Tema global/apariencia” aplica mi apariencia de KDE (configs): Ant-Dark (plasma), Darkly (decoración/estilo), iconos Vivid-Glassy-Dark, cursor ArchCursorTheme, splash archsimpleblue, esquema MaterialYouDark base.
+
+Para que se vea idéntico, en la máquina destino deben estar instalados esos temas/iconos/cursor/plasmoids (algunos no están en repos oficiales). Si falta alguno, Plasma usa el predeterminado sin romper nada.
+
 ## 🧩 Programas que uso (referencia)
 
 Ver [`packages/apps-installed.md`](packages/apps-installed.md) y las listas exportadas en `packages/`.
@@ -83,6 +129,8 @@ Ver [`packages/apps-installed.md`](packages/apps-installed.md) y las listas expo
 - Pensado para **KDE Plasma sobre Wayland/X11**.
 - Revisa los scripts antes de ejecutarlos (buena práctica).
 - Si usas Ubuntu/Fedora, asegúrate de tener `~/.local/bin` en el `PATH` (para `kde-material-you-colors` instalado por pip).
+- Después de aplicar paneles/tema/atajos: **cierra sesión y vuelve a entrar**.
+- Si los “comandos de terminal” no se ven igual, marca en el instalador **zsh + starship + powerlevel10k** y **Utilidades CLI (fastfetch, eza, bat)** y ejecuta `chsh -s "$(which zsh)"` (luego re-login).
 
 ## Licencia
 

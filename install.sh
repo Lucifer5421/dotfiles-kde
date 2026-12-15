@@ -218,6 +218,67 @@ backup_if_exists() {
   fi
 }
 
+install_glassy_music() {
+  log "== Instalando Glassy Music (NanKill) =="
+  local version="4.4.0"
+  local arch="$(uname -m)"
+  local asset=""
+  case "$arch" in
+    x86_64|amd64) asset="glassy-music-nankill-${version}.tar.gz" ;;
+    aarch64|arm64) asset="glassy-music-nankill-${version}-arm64.tar.gz" ;;
+    *) log "AVISO: arquitectura $arch no soportada automáticamente para Glassy Music."; return 0 ;;
+  esac
+  local url="https://github.com/NanKillBro/glassy-music-nankill/releases/download/v${version}/${asset}"
+  local tmp; tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' RETURN
+  log "Descargando: $url"
+  if have curl; then curl -fL --retry 3 -o "$tmp/glassy.tar.gz" "$url" 2>&1 | tee -a "$LOG_FILE" || { log "AVISO: no se pudo descargar Glassy Music"; return 0; }
+  elif have wget; then wget -O "$tmp/glassy.tar.gz" "$url" 2>&1 | tee -a "$LOG_FILE" || { log "AVISO: no se pudo descargar Glassy Music"; return 0; }
+  else log "AVISO: falta curl/wget para descargar Glassy Music"; return 0; fi
+
+  mkdir -p "$HOME/.local/share" "$HOME/.local/bin"
+  # extract
+  rm -rf "$HOME/.local/share/glassy-music-nankill" "$HOME/.local/share/glassy-music-nankill-${version}" 2>/dev/null || true
+  tar -xzf "$tmp/glassy.tar.gz" -C "$HOME/.local/share"
+  # normalize dir name (archive may extract to a folder)
+  local extracted
+  extracted="$(find "$HOME/.local/share" -maxdepth 1 -type d -name 'glassy-music-nankill*' | head -1)"
+  if [[ -n "$extracted" && "$extracted" != "$HOME/.local/share/glassy-music-nankill" ]]; then
+    rm -rf "$HOME/.local/share/glassy-music-nankill"
+    mv "$extracted" "$HOME/.local/share/glassy-music-nankill"
+  fi
+
+  local bin="$HOME/.local/share/glassy-music-nankill/glassy-music-nankill"
+  if [[ -f "$bin" ]]; then
+    chmod +x "$bin" || true
+    cat > "$HOME/.local/bin/glassy-music" <<'SH'
+#!/usr/bin/env bash
+exec "$HOME/.local/share/glassy-music-nankill/glassy-music-nankill" "$@"
+SH
+    chmod +x "$HOME/.local/bin/glassy-music"
+  else
+    log "AVISO: no se encontró el binario de Glassy Music tras extraer."
+  fi
+
+  mkdir -p "$HOME/.local/share/applications"
+  cat > "$HOME/.local/share/applications/glassy-music.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Glassy Music
+GenericName=Reproductor de música
+Comment=Glassy Music, reproductor de YouTube Music
+Exec=$HOME/.local/bin/glassy-music %U
+Icon=glassy-music
+Terminal=false
+Categories=AudioVideo;Audio;Player;Music;
+StartupWMClass=Glassy Music
+EOF
+
+  apply_shortcuts
+  log "Glassy Music instalado. Atajo: Ctrl+Shift+X"
+}
+
 install_wallpaper_selector() {
   log "== Instalando selector de fondos (OBLIGATORIO) =="
   # deps
@@ -272,6 +333,8 @@ apply_shortcuts() {
     "${kw[@]}" --file kglobalshortcutsrc --group services --group net.local.select_wallpaper.sh.desktop --key _launch "Meta+Ctrl" || true
     # Kitty (Ctrl+Enter)
     "${kw[@]}" --file kglobalshortcutsrc --group services --group kitty.desktop --key _launch "Ctrl+Return" || true
+    # Glassy Music (Ctrl+Shift+X)
+    "${kw[@]}" --file kglobalshortcutsrc --group services --group glassy-music.desktop --key _launch "Ctrl+Shift+X" || true
   else
     # Fallback: copy full config file (safe ones) if kwriteconfig not present
     mkdir -p "$HOME/.config"
@@ -336,6 +399,35 @@ install_safe_kde_configs() {
   apply_shortcuts
 }
 
+install_kde_layout() {
+  log "== Aplicando layout de paneles/barras/relojes (como mi máquina) =="
+  mkdir -p "$HOME/.config"
+  for f in plasma-org.kde.plasma.desktop-appletsrc plasmashellrc plasmarc; do
+    if [[ -f "$REPO_DIR/config/kde/$f" ]]; then
+      backup_if_exists "$HOME/.config/$f"
+      install -m 0644 "$REPO_DIR/config/kde/$f" "$HOME/.config/$f"
+    fi
+  done
+  log "Layout aplicado. Cierra sesión y vuelve a entrar para verlo completo."
+}
+
+install_global_theme() {
+  log "== Aplicando tema global/apariencia (como mi máquina) =="
+  mkdir -p "$HOME/.config" "$HOME/.config/gtk-3.0"
+  for f in kdeglobals plasmarc plasmashellrc ksplashrc kcminputrc kwinrc; do
+    if [[ -f "$REPO_DIR/config/kde/$f" ]]; then
+      backup_if_exists "$HOME/.config/$f"
+      install -m 0644 "$REPO_DIR/config/kde/$f" "$HOME/.config/$f"
+    fi
+  done
+  if [[ -f "$REPO_DIR/config/kde/gtk3-settings.ini" ]]; then
+    backup_if_exists "$HOME/.config/gtk-3.0/settings.ini"
+    install -m 0644 "$REPO_DIR/config/kde/gtk3-settings.ini" "$HOME/.config/gtk-3.0/settings.ini"
+  fi
+  log "Tema global aplicado (puede requerir cerrar sesión)."
+  log "NOTA: para que se vea idéntico instala los temas/iconos/cursor: Ant-Dark (plasma), Darkly, Vivid-Glassy-Dark-Icons, ArchCursorTheme, archsimpleblue (splash) y los plasmoids (p.ej. AndromedaLauncher)."
+}
+
 install_dolphin() { install_pkgs $(pkgs_for dolphin); }
 install_brave() {
   case "$PM" in
@@ -397,14 +489,17 @@ main() {
   local selected
   selected=$(checklist "Componentes opcionales (preseleccionados)" \
     "Marca lo que quieras instalar. Puedes desmarcar lo que no quieras.\n(El selector de fondos ya es obligatorio y se instalará sí o sí.)" \
-    "kitty"      "Kitty + mi configuración (Ctrl+Enter recomendado)" on \
-    "dolphin"    "Dolphin (gestor de archivos, Meta+E)" on \
-    "kdeconfigs" "Aplicar configs KDE seguras (atajos/kwin/input/session/power)" on \
-    "wallpapers" "Descargar mis wallpapers (release del repo)" on \
-    "zsh"        "Zsh + Starship + Powerlevel10k (shell/prompt)" on \
-    "cli"        "Utilidades CLI (fastfetch, eza, bat)" on \
-    "brave"      "Brave browser (Alt+R)" off \
-    "spectacle"  "Spectacle (capturas de pantalla KDE)" on \
+    "kitty"        "Kitty + mi configuración idéntica (atajos/tema) (Ctrl+Enter)" on \
+    "kde_layout"   "Layout de paneles/barras/relojes como mi máquina (KDE)" on \
+    "global_theme" "Tema global/apariencia como mi máquina (Darkly/Ant-Dark/iconos/cursor)" on \
+    "kdeconfigs"   "Aplicar configs KDE seguras (atajos/kwin/input/session/power)" on \
+    "dolphin"      "Dolphin (gestor de archivos, Meta+E)" on \
+    "glassy_music" "Glassy Music (NanKill) + atajo Ctrl+Shift+X" on \
+    "wallpapers"   "Descargar mis wallpapers (release del repo)" on \
+    "zsh"          "Zsh + Starship + Powerlevel10k (shell/prompt)" on \
+    "cli"          "Utilidades CLI (fastfetch, eza, bat)" on \
+    "brave"        "Brave browser (Alt+R)" off \
+    "spectacle"    "Spectacle (capturas de pantalla KDE)" on \
   ) || selected=""
 
   # Always install mandatory
@@ -412,15 +507,18 @@ main() {
 
   # Process optional selections
   if echo "$selected" | grep -qx "kdeconfigs"; then install_safe_kde_configs; fi
+  if echo "$selected" | grep -qx "kde_layout"; then install_kde_layout; fi
+  if echo "$selected" | grep -qx "global_theme"; then install_global_theme; fi
   if echo "$selected" | grep -qx "dolphin"; then install_dolphin; fi
   if echo "$selected" | grep -qx "kitty"; then install_kitty_config; fi
+  if echo "$selected" | grep -qx "glassy_music"; then install_glassy_music; fi
   if echo "$selected" | grep -qx "zsh"; then install_zshstack; fi
   if echo "$selected" | grep -qx "cli"; then install_cli; fi
   if echo "$selected" | grep -qx "brave"; then install_brave; fi
   if echo "$selected" | grep -qx "spectacle"; then install_spectacle; fi
   if echo "$selected" | grep -qx "wallpapers"; then download_wallpapers; fi
 
-  info_box "Listo" "Instalación terminada.\n\nAtajos:\n- Ctrl+Meta: selector de fondos (Waywallen)\n- Meta+E: Dolphin (archivos)\n- Ctrl+Enter: Kitty (si la configuraste como atajo)\n\nLog: $LOG_FILE\n\nNota: en Ubuntu/Fedora puede que 'kde-material-you-colors' se instale por pip (~/.local/bin). Asegúrate de tener ~/.local/bin en PATH."
+  info_box "Listo" "Instalación terminada.\n\nAtajos:\n- Ctrl+Meta: selector de fondos (Waywallen)\n- Meta+E: Dolphin (archivos)\n- Ctrl+Enter: Kitty (terminal)\n- Ctrl+Shift+X: Glassy Music (si lo instalaste)\n\nRecomendado: cierra sesión y vuelve a entrar para aplicar paneles/tema/atajos.\nSi instalaste Waywallen, ábrelo una vez para indexar tus wallpapers.\nLog: $LOG_FILE"
 }
 
 main "$@"

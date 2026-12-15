@@ -6,7 +6,7 @@
 __pycache__/
 .cache/
 # machine-specific KDE outputs (do not publish)
-config/kde/plasma-org.kde.plasma.desktop-appletsrc
+# (plasma-org.kde.plasma.desktop-appletsrc is intentionally included as an optional layout)
 config/kde/kwinoutputconfig.json
 config/kde/*~
 # secrets
