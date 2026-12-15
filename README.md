@@ -92,8 +92,9 @@ El instalador detecta tu distro (Fedora/Ubuntu/Arch) y muestra una **ventana** (
 - **OBLIGATORIO (no se puede desmarcar):** selector de fondos + dependencias + atajo `Ctrl+Meta`.
 - **Opcional (preseleccionado, puedes desmarcar):**
   - Kitty + mi config completa (idéntica)
-  - Layout de paneles/barras/relojes como mi máquina
+  - Layout de paneles/barras/relojes/widgets como mi máquina (incluye plasmoids como AndromedaLauncher/timestats)
   - Tema global/apariencia (Ant-Dark, Darkly, iconos Vivid-Glassy-Dark, cursor Arch, splash)
+  - **Polonium (tiling KWin)** para que las ventanas NO se abran una encima de otra (mosaico, como mi máquina)
   - Configs KDE seguras (atajos/kwin/input/session)
   - Dolphin (`Meta+E`)
   - **Glassy Music** (NanKill, descarga desde GitHub, `Ctrl+Shift+X`)
@@ -156,13 +157,16 @@ Para que se vea idéntico, en la máquina destino deben estar instalados esos te
 
 Ver [`packages/apps-installed.md`](packages/apps-installed.md) y las listas exportadas en `packages/`.
 
-## ⚠️ Notas
+## ⚠️ Notas / solución de problemas
 
 - Pensado para **KDE Plasma sobre Wayland/X11**.
-- Revisa los scripts antes de ejecutarlos (buena práctica).
-- Si usas Ubuntu/Fedora, asegúrate de tener `~/.local/bin` en el `PATH` (para `kde-material-you-colors` instalado por pip).
-- Después de aplicar paneles/tema/atajos: **cierra sesión y vuelve a entrar**.
-- Si los “comandos de terminal” no se ven igual, marca en el instalador **zsh + starship + powerlevel10k** y **Utilidades CLI (fastfetch, eza, bat)** y ejecuta `chsh -s "$(which zsh)"` (luego re-login).
+- **Cierra sesión y vuelve a entrar** después de instalar (para aplicar paneles, tema, atajos y tiling).
+- **Ventanas una encima de otra:** instala/marca la opción **Polonium (tiling KWin)** y luego cierra sesión. (En Arch: `kwin-polonium-git`).
+- **`Ctrl+Meta` no abre el selector:** verifica que existen `~/.local/bin/select_wallpaper.sh` y `~/.local/share/applications/net.local.select_wallpaper.sh.desktop`; si falta, vuelve a ejecutar `./install.sh` y re-login.
+- **No se ven relojes/widgets del panel:** la opción “Layout paneles/barras/relojes/widgets” copia los plasmoids incluidos en `config/plasma/plasmoids/` a `~/.local/share/plasma/plasmoids/`. Requiere re-login.
+- **No se ven wallpapers:** ejecuta `./scripts/download-wallpapers.sh ~/Pictures/Wallpapers` (o márcalo en el instalador) y abre Waywallen una vez para indexar.
+- **Falta alguna dependencia/app:** el instalador y los scripts intentan detectar lo que falta y **te ofrecen instalarlo** (flatpak, Waywallen, sqlite, ImageMagick, kde-material-you-colors, curl/unzip, etc.). Necesitas internet y `sudo`.
+- **Tema no idéntico al 100%:** el look depende de paquetes/temas (Darkly, iconos Vivid-Glassy-Dark, cursor Arch, etc.). El repo incluye Ant-Dark/splash/cursor/widgets; Darkly/iconos se instalan según disponibilidad de la distro.
 
 ## Licencia
 

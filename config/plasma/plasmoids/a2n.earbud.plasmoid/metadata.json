@@ -1,0 +1,24 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "a2n.dev@pm.me",
+                "Name": "Bouteiller <a2n> Alan"
+            }
+        ],
+        "Website": "https://github.com/bouteillerAlan/earbud-compagnion",
+        "Name": "Earbud Companion",
+        "Id": "a2n.earbud.plasmoid",
+        "Description": "Simple earbud icon for the system tray and taskbar",
+        "Category": "Utilities",
+        "Icon": "audio-headset",
+        "EnabledByDefault": false,
+        "License": "GPL-3.0+",
+        "Version": "2.1.1"
+    },
+    "X-Plasma-NotificationArea": true,
+    "X-Plasma-NotificationAreaCategory": "Hardware",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-DBusActivationService": "org.bluez",
+    "KPackageStructure": "Plasma/Applet"
+}

@@ -1,0 +1,22 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "gmelanson.bourcier@gmail.com",
+                "Name": "Gabriel Bourcier"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Monitor your DualSense controller battery and power it off",
+        "Icon": "qjoypad-tray",
+        "Id": "com.github.gabriel.dualsense",
+        "License": "MIT",
+        "Name": "DualSense Controller",
+        "Version": "0.1.0",
+        "Website": "https://github.com/gabriel/DualSensePlasmoid"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+<kcfgfile name=""/>
+
+<group name="shadow">
+    <entry name="cmdIsRunning" type="Bool">
+        <default>false</default>
+    </entry>
+</group>
+
+<group name="commandConfigPage">
+    <entry name="updateInterval" type="Int">
+        <default>5000</default>
+    </entry>
+
+    <entry name="updateCommand" type="String">
+        <default>bluetoothctl devices | grep "^Device" | awk '{print $2}' | xargs -I {} sh -c 'echo "#=== Device {} ===#" &amp;&amp; bluetoothctl info {}'</default>
+    </entry>
+</group>
+
+<group name="displayConfigPage">
+  <entry name="mainDot" type="Bool">
+    <default>false</default>
+  </entry>
+
+  <entry name="batPercentage" type="Bool">
+    <default>false</default>
+  </entry>
+
+  <entry name="mainDotColor" type="String">
+    <default>white</default>
+  </entry>
+
+  <entry name="mainDotUseCustomColor" type="Bool">
+    <default>false</default>
+  </entry>
+
+  <entry name="iconColor" type="String">
+    <default>white</default>
+  </entry>
+
+  <entry name="iconUseCustomColor" type="Bool">
+    <default>false</default>
+  </entry>
+ 
+  <entry name="iconDim" type="Bool">
+    <default>false</default>
+  </entry>
+
+  <entry name="iconDimColor" type="String">
+    <default>gray</default>
+  </entry>
+
+  <entry name="iconDimUseCustomColor" type="Bool">
+    <default>false</default>
+  </entry>
+
+</group>
+
+</kcfg>

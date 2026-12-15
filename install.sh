@@ -343,6 +343,10 @@ apply_shortcuts() {
     "${kw[@]}" --file kglobalshortcutsrc --group services --group kitty.desktop --key _launch "Ctrl+Return" || true
     # Glassy Music (Ctrl+Shift+X)
     "${kw[@]}" --file kglobalshortcutsrc --group services --group glassy-music.desktop --key _launch "Ctrl+Shift+X" || true
+    # Brave (Alt+R) si existe
+    if [[ -f /usr/share/applications/brave-browser.desktop ]] || [[ -f "$HOME/.local/share/applications/brave-browser.desktop" ]]; then
+      "${kw[@]}" --file kglobalshortcutsrc --group services --group brave-browser.desktop --key _launch "Alt+R" || true
+    fi
   else
     # Fallback: copy full config file (safe ones) if kwriteconfig not present
     mkdir -p "$HOME/.config"
@@ -420,6 +424,17 @@ install_kde_layout() {
       install -m 0644 "$REPO_DIR/config/kde/$f" "$HOME/.config/$f"
     fi
   done
+  # Plasmoids/widgets usados por el layout (relojes, launcher, etc.)
+  if [[ -d "$REPO_DIR/config/plasma/plasmoids" ]]; then
+    mkdir -p "$HOME/.local/share/plasma/plasmoids"
+    cp -r "$REPO_DIR/config/plasma/plasmoids/." "$HOME/.local/share/plasma/plasmoids/" 2>/dev/null || true
+    log "Plasmoids instalados en ~/.local/share/plasma/plasmoids/"
+  fi
+  # Plugin de wallpaper Waywallen para Plasma (usado por el layout)
+  if [[ -d "$REPO_DIR/config/plasma/wallpapers/org.waywallen.kde" ]]; then
+    mkdir -p "$HOME/.local/share/plasma/wallpapers"
+    cp -r "$REPO_DIR/config/plasma/wallpapers/org.waywallen.kde" "$HOME/.local/share/plasma/wallpapers/" 2>/dev/null || true
+  fi
   log "Layout aplicado. Cierra sesión y vuelve a entrar para verlo completo."
 }
 
@@ -436,14 +451,87 @@ install_global_theme() {
     backup_if_exists "$HOME/.config/gtk-3.0/settings.ini"
     install -m 0644 "$REPO_DIR/config/kde/gtk3-settings.ini" "$HOME/.config/gtk-3.0/settings.ini"
   fi
+
+  # Tema Plasma + splash/look-and-feel + cursor + iconos (lo que usa mi máquina)
+  if [[ -d "$REPO_DIR/config/plasma/desktoptheme/Ant-Dark" ]]; then
+    mkdir -p "$HOME/.local/share/plasma/desktoptheme"
+    cp -r "$REPO_DIR/config/plasma/desktoptheme/Ant-Dark" "$HOME/.local/share/plasma/desktoptheme/" 2>/dev/null || true
+  fi
+  if [[ -d "$REPO_DIR/config/plasma/look-and-feel/archsimpleblue" ]]; then
+    mkdir -p "$HOME/.local/share/plasma/look-and-feel"
+    cp -r "$REPO_DIR/config/plasma/look-and-feel/archsimpleblue" "$HOME/.local/share/plasma/look-and-feel/" 2>/dev/null || true
+  fi
+  if [[ -d "$REPO_DIR/config/icons/ArchCursorTheme" ]]; then
+    mkdir -p "$HOME/.icons"
+    cp -r "$REPO_DIR/config/icons/ArchCursorTheme" "$HOME/.icons/" 2>/dev/null || true
+  fi
+  if [[ -d "$REPO_DIR/config/icons/Vivid-Glassy-Dark-Icons" ]]; then
+    mkdir -p "$HOME/.local/share/icons"
+    cp -r "$REPO_DIR/config/icons/Vivid-Glassy-Dark-Icons" "$HOME/.local/share/icons/" 2>/dev/null || true
+  fi
+
   log "Tema global aplicado (puede requerir cerrar sesión)."
-  log "NOTA: para que se vea idéntico instala los temas/iconos/cursor: Ant-Dark (plasma), Darkly, Vivid-Glassy-Dark-Icons, ArchCursorTheme, archsimpleblue (splash) y los plasmoids (p.ej. AndromedaLauncher)."
+  log "NOTA: Darkly (decoración/estilo de apps) se instala como paquete si está disponible. Los iconos Vivid-Glassy-Dark pueden venir como pack grande (opcional)."
 }
 
 install_dolphin() { install_pkgs $(pkgs_for dolphin); }
+
+install_darkly() {
+  log "== Instalando Darkly (estilo/decoration, best-effort) =="
+  case "$PM" in
+    pacman)
+      if have yay; then yay -S --needed --noconfirm darkly-bin 2>&1 | tee -a "$LOG_FILE" || yay -S --needed --noconfirm darkly 2>&1 | tee -a "$LOG_FILE" || true
+      elif have paru; then paru -S --needed --noconfirm darkly-bin 2>&1 | tee -a "$LOG_FILE" || paru -S --needed --noconfirm darkly 2>&1 | tee -a "$LOG_FILE" || true
+      else
+        log "AVISO: instala Darkly manualmente (AUR: darkly-bin) para que el estilo visual sea idéntico."
+      fi
+      ;;
+    dnf|apt)
+      log "AVISO: Darkly puede requerir instalación manual en esta distro (paquete/rpm/deb desde su repo). El tema se aplicará cuando esté instalado."
+      ;;
+  esac
+}
+
+install_polonium() {
+  log "== Instalando Polonium (tiling KWin, para que las ventanas no se abran una encima de otra) =="
+  case "$PM" in
+    pacman)
+      # Try common package names, then AUR helpers
+      sudo pacman -S --needed --noconfirm polonium 2>&1 | tee -a "$LOG_FILE" ||       sudo pacman -S --needed --noconfirm kwin-scripts-polonium 2>&1 | tee -a "$LOG_FILE" || {
+        if have yay; then yay -S --needed --noconfirm kwin-polonium-git 2>&1 | tee -a "$LOG_FILE" || yay -S --needed --noconfirm polonium 2>&1 | tee -a "$LOG_FILE" || true
+        elif have paru; then paru -S --needed --noconfirm kwin-polonium-git 2>&1 | tee -a "$LOG_FILE" || paru -S --needed --noconfirm polonium 2>&1 | tee -a "$LOG_FILE" || true
+        else
+          log "AVISO: instala Polonium manualmente (AUR: kwin-polonium-git/polonium). Sin esto las ventanas se abrirán una encima de otra."
+        fi
+      }
+      ;;
+    dnf)
+      # Fedora: try package if present, else build/install script from source is manual
+      sudo dnf install -y polonium 2>&1 | tee -a "$LOG_FILE" ||       sudo dnf install -y kwin-polonium 2>&1 | tee -a "$LOG_FILE" ||       log "AVISO: no encontré paquete Polonium en dnf. Instálalo manualmente para tener tiling (ventanas en mosaico)."
+      ;;
+    apt)
+      # Ubuntu/Debian: usually manual; try common names
+      sudo apt-get install -y kwin-bismuth 2>&1 | tee -a "$LOG_FILE" ||       log "AVISO: Polonium/Bismuth puede requerir instalación manual en Ubuntu/Debian. Sin tiling las ventanas se abrirán una encima de otra."
+      ;;
+  esac
+  # Enable polonium in kwinrc
+  local kw=()
+  if have kwriteconfig6; then kw=(kwriteconfig6); elif have kwriteconfig5; then kw=(kwriteconfig5); fi
+  if [[ ${#kw[@]} -gt 0 ]]; then
+    "${kw[@]}" --file kwinrc --group Plugins --key poloniumEnabled true || true
+  fi
+  log "Polonium configurado (requiere cerrar sesión para tomar efecto)."
+}
+
 install_brave() {
   case "$PM" in
-    pacman) install_pkgs brave-bin ;;
+    pacman)
+      if have yay; then yay -S --needed --noconfirm brave-bin 2>&1 | tee -a "$LOG_FILE" || sudo pacman -S --needed --noconfirm brave-bin 2>&1 | tee -a "$LOG_FILE" || true
+      elif have paru; then paru -S --needed --noconfirm brave-bin 2>&1 | tee -a "$LOG_FILE" || sudo pacman -S --needed --noconfirm brave-bin 2>&1 | tee -a "$LOG_FILE" || true
+      else
+        sudo pacman -S --needed --noconfirm brave-bin 2>&1 | tee -a "$LOG_FILE" || log "AVISO: no pude instalar brave-bin automáticamente (puede requerir AUR helper)."
+      fi
+      ;;
     dnf)
       if ! rpm -q brave-browser >/dev/null 2>&1; then
         sudo dnf install -y dnf-plugins-core 2>&1 | tee -a "$LOG_FILE" || true
@@ -462,6 +550,7 @@ install_brave() {
       install_pkgs brave-browser
       ;;
   esac
+  apply_shortcuts
 }
 
 install_zshstack() {
@@ -525,15 +614,16 @@ main() {
   selected=$(checklist "Componentes opcionales (preseleccionados)" \
     "Marca lo que quieras instalar. Puedes desmarcar lo que no quieras.\n(El selector de fondos ya es obligatorio y se instalará sí o sí.)" \
     "kitty"        "Kitty + mi configuración idéntica (atajos/tema) (Ctrl+Enter)" on \
-    "kde_layout"   "Layout de paneles/barras/relojes como mi máquina (KDE)" on \
-    "global_theme" "Tema global/apariencia como mi máquina (Darkly/Ant-Dark/iconos/cursor)" on \
+    "kde_layout"   "Layout paneles/barras/relojes/widgets como mi máquina" on \
+    "global_theme" "Tema global (Ant-Dark, Darkly, iconos, cursor, splash)" on \
+    "polonium"     "Polonium tiling KWin (ventanas en mosaico, no una encima de otra)" on \
     "kdeconfigs"   "Aplicar configs KDE seguras (atajos/kwin/input/session/power)" on \
     "dolphin"      "Dolphin (gestor de archivos, Meta+E)" on \
     "glassy_music" "Glassy Music (NanKill) + atajo Ctrl+Shift+X" on \
     "wallpapers"   "Descargar mis wallpapers (release del repo)" on \
-    "zsh"          "Zsh + Powerlevel10k + plugins + mi .zshrc/.p10k (shell completo)" on \
-    "cli"          "Utilidades CLI (fastfetch, eza, bat)" on \
-    "brave"        "Brave browser (Alt+R)" off \
+    "zsh"          "Zsh + Powerlevel10k + mi config completa de terminal" on \
+    "cli"          "Utilidades CLI (fastfetch, eza, bat, lsd, fzf)" on \
+    "brave"        "Brave browser (Alt+R)" on \
     "spectacle"    "Spectacle (capturas de pantalla KDE)" on \
   ) || selected=""
 
@@ -543,7 +633,8 @@ main() {
   # Process optional selections
   if echo "$selected" | grep -qx "kdeconfigs"; then install_safe_kde_configs; fi
   if echo "$selected" | grep -qx "kde_layout"; then install_kde_layout; fi
-  if echo "$selected" | grep -qx "global_theme"; then install_global_theme; fi
+  if echo "$selected" | grep -qx "global_theme"; then install_darkly; install_global_theme; fi
+  if echo "$selected" | grep -qx "polonium"; then install_polonium; fi
   if echo "$selected" | grep -qx "dolphin"; then install_dolphin; fi
   if echo "$selected" | grep -qx "kitty"; then install_kitty_config; fi
   if echo "$selected" | grep -qx "glassy_music"; then install_glassy_music; fi

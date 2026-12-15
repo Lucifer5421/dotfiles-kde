@@ -322,7 +322,7 @@ switch to previous activity=none,none,Cambiar a la actividad anterior
 toggle do not disturb=none,none,Conmutar no molestar
 
 [services]
-'Selector de fondos (Rofi + Waywallen)'=Ctrl+Meta,,bash -lc '$HOME/.local/bin/select_wallpaper.sh'
+'Selector de fondos (Waywallen)'=Ctrl+Meta,,bash -lc '$HOME/.local/bin/select_wallpaper.sh'
 
 [services][brave-browser.desktop]
 _launch=Alt+R
@@ -333,8 +333,8 @@ _launch=Ctrl+Shift+X
 [services][kitty.desktop]
 _launch=Ctrl+Return
 
-[services][net.local.wallpaper_picker.sh.desktop]
-_launch=Meta+Control
+[services][net.local.select_wallpaper.sh.desktop]
+_launch=Meta+Ctrl
 
 [services][org.kde.dolphin.desktop]
 _launch=Meta+E

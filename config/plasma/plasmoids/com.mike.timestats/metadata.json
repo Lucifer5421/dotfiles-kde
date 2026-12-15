@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "michaelqhdez@gmail.com",
+                "Name": "MikeDevQh"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "Fully customizable clock widget with day, time, date and live weather. Features per-element colors, fonts, sizes, language localization (22 languages), configurable units (°C/°F/K, km/h/mph/m/s/kt, hPa/inHg/mmHg), 12/24h format, auto-location, city search, condition text, humidity, wind and pressure display. Configure every detail to match your desktop.",
+        "Icon": "clock",
+        "Id": "com.mike.timestats",
+        "License": "GPLv3",
+        "Name": "Mike TimeStats",
+        "Version": "2.0.0",
+        "Website": ""
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": "org.kde.plasma.time,org.kde.plasma.date",
+    "KPackageStructure": "Plasma/Applet"
+}

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+	<kcfgfile name=""/>
+	<group name="General">
+		<entry name="showBackground" type="bool">
+			<default>true</default>
+		</entry>
+		<entry name="showIPv6" type="bool">
+			<default>true</default>
+		</entry>
+		<entry name="showLldp" type="bool">
+			<default>false</default>
+		</entry>
+		<entry name="showVpn" type="bool">
+			<default>false</default>
+		</entry>
+		<entry name="showLatency" type="bool">
+			<default>false</default>
+		</entry>
+		<entry name="showBandwidth" type="bool">
+			<default>false</default>
+		</entry>
+		<entry name="showMacAddress" type="bool">
+			<default>false</default>
+		</entry>
+		<entry name="showExtendedWifi" type="bool">
+			<default>false</default>
+		</entry>
+		<entry name="showGeo" type="bool">
+			<default>false</default>
+		</entry>
+	</group>
+</kcfg>
