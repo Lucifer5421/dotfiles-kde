@@ -71,20 +71,27 @@ Scripts en `local/bin/`:
 
 > Nota: el layout de paneles/relojes y el tema global se aplican como **opciones** (preseleccionadas) porque dependen de temas/iconos/plasmoids instalados. Si falta algún tema/icono, Plasma usa el predeterminado.
 
-## 🚀 Instalación (recomendada)
+## 🚀 Instalación (paso a paso, desde cero)
+
+### 1) Clonar el repo
 
 ```bash
 git clone https://github.com/Lucifer5421/dotfiles-kde.git
 cd dotfiles-kde
-chmod +x install.sh
+```
+
+### 2) Dar permisos y ejecutar el instalador
+
+```bash
+chmod +x install.sh scripts/download-wallpapers.sh
 ./install.sh
 ```
 
-El instalador detecta tu distro (Fedora/Ubuntu/Arch), muestra una **ventana** (kdialog/zenity) con opciones **preseleccionadas**:
+El instalador detecta tu distro (Fedora/Ubuntu/Arch) y muestra una **ventana** (kdialog/zenity) con opciones **ya preseleccionadas**:
 
 - **OBLIGATORIO (no se puede desmarcar):** selector de fondos + dependencias + atajo `Ctrl+Meta`.
-- **Opcional (preseleccionado, desmarcable):**
-  - Kitty + mi config (idéntica)
+- **Opcional (preseleccionado, puedes desmarcar):**
+  - Kitty + mi config completa (idéntica)
   - Layout de paneles/barras/relojes como mi máquina
   - Tema global/apariencia (Ant-Dark, Darkly, iconos Vivid-Glassy-Dark, cursor Arch, splash)
   - Configs KDE seguras (atajos/kwin/input/session)
@@ -93,7 +100,37 @@ El instalador detecta tu distro (Fedora/Ubuntu/Arch), muestra una **ventana** (k
   - Descargar mis wallpapers (Release)
   - zsh + powerlevel10k + plugins + **mi config completa de terminal** (.zshrc/.p10k.zsh/.zshenv/fastfetch), utilidades CLI, Brave, Spectacle
 
-### Si lo actualizas (importante)
+> Espera a que el instalador termine.
+
+### 3) Después de que termine la instalación
+
+- **Cierra sesión y vuelve a entrar** (para aplicar paneles, tema y atajos).
+- Abre **Waywallen** una vez para que indexe tus wallpapers.
+- Si instalaste la opción de **zsh** y quieres que sea tu shell por defecto:
+  ```bash
+  chsh -s "$(which zsh)"
+  ```
+  Luego cierra sesión y vuelve a entrar.
+
+## 🖼️ Wallpapers
+
+Mis wallpapers no van dentro del git (pesan). Se descargan desde el **Release** del repo.
+
+**Opción A (recomendada):** marca la opción **“Descargar MIS wallpapers”** en el instalador (paso 2).
+
+**Opción B (manual, si no los descargaste en el instalador):** ejecútalo después de que el instalador termine (o cuando quieras), desde dentro del repo:
+
+```bash
+cd ~/dotfiles-kde
+./scripts/download-wallpapers.sh ~/Pictures/Wallpapers
+```
+
+Luego aplica un fondo con `Ctrl + Meta` (Waywallen).
+
+## 🔄 Actualizar (solo si ya lo habías instalado antes)
+
+Si ya clonaste el repo antes y quieres traer los cambios nuevos, haz esto (esto **no** reemplaza la instalación de la primera vez):
+
 ```bash
 cd ~/dotfiles-kde
 git pull
@@ -101,14 +138,7 @@ chmod +x install.sh scripts/download-wallpapers.sh
 ./install.sh
 ```
 
-## 🖼️ Wallpapers
-
-Mis wallpapers no van dentro del git (pesan). Se descargan desde el **Release** del repo:
-
-```bash
-cd ~/dotfiles-kde
-./scripts/download-wallpapers.sh ~/Pictures/Wallpapers
-```
+Después cierra sesión y vuelve a entrar.
 
 ## 🎵 Glassy Music (opcional, descargable)
 
