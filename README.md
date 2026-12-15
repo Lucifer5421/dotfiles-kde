@@ -6,11 +6,9 @@ Mis configuraciones de **KDE Plasma** (portables para Fedora / Ubuntu / Arch) + 
 
 ## 🎬 Demo
 
-[▶ Ver video completo (mp4)](assets/dotfile.mp4)
+![Demo](assets/dotfile-demo.gif)
 
-<video src="assets/dotfile-preview.mp4" controls width="900"></video>
-
-> Si el preview no carga, abre el [video completo (mp4)](assets/dotfile.mp4) o el [webm](assets/dotfile.webm).
+[▶ Ver video completo (mp4)](assets/dotfile.mp4) · [webm](assets/dotfile.webm)
 
 ## ⌨️ Atajos de teclado
 
