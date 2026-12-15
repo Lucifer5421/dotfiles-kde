@@ -268,15 +268,17 @@ apply_shortcuts() {
   if [[ ${#kw[@]} -gt 0 ]]; then
     log "Aplicando atajos de teclado (KDE)..."
     "${kw[@]}" --file kglobalshortcutsrc --group services --group org.kde.dolphin.desktop --key _launch "Meta+E" || true
-    # custom command for wallpaper selector (Ctrl+Meta). Stored as a service-like entry.
+    # Selector de fondos (Ctrl+Meta) via .desktop
     "${kw[@]}" --file kglobalshortcutsrc --group services --group net.local.select_wallpaper.sh.desktop --key _launch "Meta+Ctrl" || true
+    # Kitty (Ctrl+Enter)
+    "${kw[@]}" --file kglobalshortcutsrc --group services --group kitty.desktop --key _launch "Ctrl+Return" || true
   else
     # Fallback: copy full config file (safe ones) if kwriteconfig not present
     mkdir -p "$HOME/.config"
     cp -f "$REPO_DIR/config/kde/kglobalshortcutsrc" "$HOME/.config/kglobalshortcutsrc" || true
   fi
 
-  # create a .desktop so the shortcut target exists
+  # .desktop for wallpaper selector shortcut target
   mkdir -p "$HOME/.local/share/applications"
   cat > "$HOME/.local/share/applications/net.local.select_wallpaper.sh.desktop" <<EOF
 [Desktop Entry]
@@ -288,9 +290,25 @@ Terminal=false
 Categories=Utility;
 EOF
 
+  # Ensure kitty.desktop exists for the shortcut (some distros name it org.kde.kitty.desktop)
+  if [[ ! -f "$HOME/.local/share/applications/kitty.desktop" ]] && ! command -v kitty >/dev/null 2>&1; then
+    : # kitty not installed, skip
+  elif [[ ! -f "$HOME/.local/share/applications/kitty.desktop" ]]; then
+    cat > "$HOME/.local/share/applications/kitty.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Kitty
+Exec=kitty
+Icon=kitty
+Terminal=false
+Categories=System;TerminalEmulator;
+EOF
+  fi
+
   # reload shortcuts if possible
   if have kquitapp6; then kquitapp6 kglobalaccel >/dev/null 2>&1 || true; fi
   if have kglobalaccel6; then kglobalaccel6 >/dev/null 2>&1 & fi
+  if have systemctl; then systemctl --user restart plasma-kglobalaccel.service >/dev/null 2>&1 || true; fi
 }
 
 install_kitty_config() {
@@ -300,7 +318,9 @@ install_kitty_config() {
   install -m 0644 "$REPO_DIR/config/kitty/kitty.conf" "$HOME/.config/kitty/kitty.conf"
   install -m 0644 "$REPO_DIR/config/kitty/colors.conf" "$HOME/.config/kitty/colors.conf"
   install -m 0644 "$REPO_DIR/config/kitty/current-theme.conf" "$HOME/.config/kitty/current-theme.conf"
-  log "Kitty lista (Ctrl+Enter para abrirla si configuras el atajo)."
+  # Asegura el atajo Ctrl+Enter -> Kitty
+  apply_shortcuts
+  log "Kitty lista. Atajo: Ctrl+Enter (puede requerir cerrar sesión para recargar atajos)."
 }
 
 install_safe_kde_configs() {
