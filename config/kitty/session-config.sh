@@ -1,14 +1,16 @@
 #!/bin/sh
-# Selecciona config según sesión.
-# KDE Plasma -> kde.conf (esta config)
+# Elige la configuración de kitty según la sesión de escritorio.
+# KDE Plasma -> kde.conf (config principal)
+# niri / otras -> rice.conf
 
 desktop=$(printf '%s' "${XDG_CURRENT_DESKTOP:-}" | tr '[:upper:]' '[:lower:]')
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/kitty"
+
 case "$desktop" in
   *kde*|*plasma*)
-    echo "include ${HOME}/.config/kitty/kitty.conf"
+    echo "include ${config_dir}/kde.conf"
     ;;
   *)
-    # Fallback: misma config (portable)
-    echo "include ${HOME}/.config/kitty/kitty.conf"
+    echo "include ${config_dir}/rice.conf"
     ;;
 esac

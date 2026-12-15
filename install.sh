@@ -158,9 +158,9 @@ pkgs_for() {
       ;;
     cli)
       case "$PM" in
-        pacman) echo "fastfetch eza bat" ;;
-        dnf)    echo "fastfetch eza bat" ;;
-        apt)    echo "fastfetch bat" ;;
+        pacman) echo "fastfetch eza bat lsd fzf" ;;
+        dnf)    echo "fastfetch eza bat lsd fzf" ;;
+        apt)    echo "fastfetch bat lsd fzf" ;;
       esac
       ;;
     spectacle)
@@ -375,15 +375,19 @@ EOF
 }
 
 install_kitty_config() {
-  log "== Instalando Kitty + config =="
+  log "== Instalando Kitty + config COMPLETA =="
   install_pkgs $(pkgs_for kitty)
   mkdir -p "$HOME/.config/kitty"
+  # Config completa (toda la de mi máquina): wrapper + kde.conf + rice.conf + tema/colores
   install -m 0644 "$REPO_DIR/config/kitty/kitty.conf" "$HOME/.config/kitty/kitty.conf"
+  install -m 0644 "$REPO_DIR/config/kitty/kde.conf" "$HOME/.config/kitty/kde.conf"
+  install -m 0644 "$REPO_DIR/config/kitty/rice.conf" "$HOME/.config/kitty/rice.conf"
   install -m 0644 "$REPO_DIR/config/kitty/colors.conf" "$HOME/.config/kitty/colors.conf"
   install -m 0644 "$REPO_DIR/config/kitty/current-theme.conf" "$HOME/.config/kitty/current-theme.conf"
+  install -m 0755 "$REPO_DIR/config/kitty/session-config.sh" "$HOME/.config/kitty/session-config.sh"
   # Asegura el atajo Ctrl+Enter -> Kitty
   apply_shortcuts
-  log "Kitty lista. Atajo: Ctrl+Enter (puede requerir cerrar sesión para recargar atajos)."
+  log "Kitty lista (config completa). Atajo: Ctrl+Enter (puede requerir cerrar sesión para recargar atajos)."
 }
 
 install_safe_kde_configs() {
@@ -453,13 +457,36 @@ install_brave() {
 }
 
 install_zshstack() {
+  log "== Instalando zsh + prompt + plugins + mi config de terminal =="
   install_pkgs $(pkgs_for zshstack)
-  # powerlevel10k best-effort
+  # extras used by my .zshrc
   case "$PM" in
-    pacman) install_pkgs zsh-theme-powerlevel10k || true ;;
-    dnf) install_pkgs zsh-theme-powerlevel10k || true ;;
-    apt) log "Tip: en Ubuntu instala powerlevel10k desde su repo o p10k (manual).";;
+    pacman)
+      install_pkgs zsh-theme-powerlevel10k zsh-syntax-highlighting zsh-autosuggestions zsh-sudo lsd fzf bat || true
+      ;;
+    dnf)
+      install_pkgs zsh-syntax-highlighting zsh-autosuggestions fzf lsd bat || true
+      log "Tip: powerlevel10k/zsh-sudo pueden requerir instalación manual en Fedora si no están en repos."
+      ;;
+    apt)
+      install_pkgs zsh-syntax-highlighting zsh-autosuggestions fzf bat lsd || true
+      log "Tip: en Ubuntu instala powerlevel10k y zsh-sudo manualmente si no están en repos."
+      ;;
   esac
+
+  # config files
+  mkdir -p "$HOME/.config/fastfetch"
+  for f in .zshrc .p10k.zsh .zshenv; do
+    if [[ -f "$REPO_DIR/config/zsh/$f" ]]; then
+      backup_if_exists "$HOME/$f"
+      install -m 0644 "$REPO_DIR/config/zsh/$f" "$HOME/$f"
+    fi
+  done
+  if [[ -f "$REPO_DIR/config/fastfetch/config.jsonc" ]]; then
+    install -m 0644 "$REPO_DIR/config/fastfetch/config.jsonc" "$HOME/.config/fastfetch/config.jsonc"
+  fi
+
+  log "Config de zsh/p10k/fastfetch instalada. Para dejar zsh por defecto: chsh -s \"$(command -v zsh)\" (luego cierra sesión)."
 }
 
 install_cli() { install_pkgs $(pkgs_for cli); }
@@ -496,7 +523,7 @@ main() {
     "dolphin"      "Dolphin (gestor de archivos, Meta+E)" on \
     "glassy_music" "Glassy Music (NanKill) + atajo Ctrl+Shift+X" on \
     "wallpapers"   "Descargar mis wallpapers (release del repo)" on \
-    "zsh"          "Zsh + Starship + Powerlevel10k (shell/prompt)" on \
+    "zsh"          "Zsh + Powerlevel10k + plugins + mi .zshrc/.p10k (shell completo)" on \
     "cli"          "Utilidades CLI (fastfetch, eza, bat)" on \
     "brave"        "Brave browser (Alt+R)" off \
     "spectacle"    "Spectacle (capturas de pantalla KDE)" on \

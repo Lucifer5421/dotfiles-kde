@@ -57,7 +57,9 @@ Scripts en `local/bin/`:
 
 ## 📦 Qué incluye
 
-- `config/kitty/` — mi configuración de Kitty para KDE (tema YsDark, opacidad, atajos) **idéntica a la de mi máquina**.
+- `config/kitty/` — mi configuración **completa** de Kitty (como mi máquina): `kitty.conf` + `kde.conf` + `rice.conf` + `session-config.sh` + `colors.conf` + `current-theme.conf` (YsDark, opacidad 0.65, fuente FantasqueSansM Nerd Font Mono 14, cursor/beam+trail, tabs powerline, scrollback, atajos, shell zsh).
+- `config/zsh/` — mi configuración de terminal/shell: `.zshrc`, `.p10k.zsh`, `.zshenv` (powerlevel10k, aliases, plugins, fzf, funciones).
+- `config/fastfetch/` — mi config de `fastfetch`.
 - `config/kde/` — configs KDE portables:
   - **Seguras/base:** `kglobalshortcutsrc`, `kwinrc`, `kcminputrc`, `ksmserverrc`, `powermanagementprofilesrc`
   - **Layout (opcional):** `plasma-org.kde.plasma.desktop-appletsrc`, `plasmashellrc`, `plasmarc` (paneles/barras como mi máquina)
@@ -89,7 +91,7 @@ El instalador detecta tu distro (Fedora/Ubuntu/Arch), muestra una **ventana** (k
   - Dolphin (`Meta+E`)
   - **Glassy Music** (NanKill, descarga desde GitHub, `Ctrl+Shift+X`)
   - Descargar mis wallpapers (Release)
-  - zsh + starship/powerlevel10k, utilidades CLI, Brave, Spectacle
+  - zsh + powerlevel10k + plugins + **mi config completa de terminal** (.zshrc/.p10k.zsh/.zshenv/fastfetch), utilidades CLI, Brave, Spectacle
 
 ### Si lo actualizas (importante)
 ```bash
