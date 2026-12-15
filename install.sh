@@ -290,12 +290,20 @@ install_wallpaper_selector() {
     pacman)
       if have yay; then yay -S --needed --noconfirm kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true
       elif have paru; then paru -S --needed --noconfirm kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true
-      else log "AVISO: instala kde-material-you-colors desde AUR (yay/paru)."; fi
+      else
+        log "AVISO: no se encontró yay/paru. Intentando instalar kde-material-you-colors con pip --user..."
+        have python3 || install_pkgs python python-pip 2>/dev/null || true
+        if have python3; then python3 -m pip install --user --upgrade kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true; fi
+      fi
       ;;
     dnf|apt)
       if ! have kde-material-you-colors; then
         log "Instalando kde-material-you-colors (pip)..."
-        if have python3; then python3 -m pip install --user --upgrade kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true; fi
+        if ! have python3; then install_pkgs python3 2>/dev/null || true; fi
+        if have python3; then
+          python3 -m pip --version >/dev/null 2>&1 || python3 -m ensurepip --user >/dev/null 2>&1 || install_pkgs python3-pip 2>/dev/null || true
+          python3 -m pip install --user --upgrade kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true
+        fi
         export PATH="$HOME/.local/bin:$PATH"
       fi
       ;;

@@ -1,13 +1,81 @@
 #!/usr/bin/env bash
+set -u
+
 CFG="$HOME/.var/app/org.waywallen.waywallen/config/waywallen/config.toml"
 DB="$HOME/.var/app/org.waywallen.waywallen/data/waywallen/waywallen-v2.db"
 # Directorio donde guardas wallpapers (ajusta si usas otra ruta)
 WALLPAPERS_DIR="${WALLPAPERS_DIR:-$HOME/Pictures/Wallpapers}"
 [ -d "$WALLPAPERS_DIR" ] || WALLPAPERS_DIR="$HOME/fondos"
 
-command -v sqlite3 >/dev/null 2>&1 || { echo "Falta sqlite3" >&2; exit 1; }
-command -v convert >/dev/null 2>&1 || command -v magick >/dev/null 2>&1 || { echo "Falta ImageMagick (convert/magick)" >&2; exit 1; }
-command -v kde-material-you-colors >/dev/null 2>&1 || { echo "Falta kde-material-you-colors (instálalo con pip: python3 -m pip install --user kde-material-you-colors)" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+pm_detect() { if have pacman; then echo pacman; elif have dnf; then echo dnf; elif have apt-get; then echo apt; else echo unknown; fi; }
+
+ask_install() {
+  local msg="$1"
+  if have kdialog; then kdialog --title "Dotfiles KDE" --yesno "$msg"
+  elif have zenity; then zenity --question --title="Dotfiles KDE" --text="$msg" --width=420
+  else
+    printf '%s [s/N]: ' "$msg" >&2
+    read -r ans
+    [[ "$ans" =~ ^[sSyY]$ ]]
+  fi
+}
+
+install_pkgs() {
+  local pm; pm=$(pm_detect)
+  local pkgs=("$@")
+  [[ ${#pkgs[@]} -gt 0 ]] || return 1
+  case "$pm" in
+    pacman) sudo pacman -S --needed --noconfirm "${pkgs[@]}" ;;
+    dnf)    sudo dnf install -y "${pkgs[@]}" ;;
+    apt)    sudo apt-get update && sudo apt-get install -y "${pkgs[@]}" ;;
+    *) return 1 ;;
+  esac
+}
+
+ensure_cmd() {
+  local cmd="$1"; shift
+  local label="$1"; shift
+  local pkgs=("$@")
+  if have "$cmd"; then return 0; fi
+  if ask_install "Falta '$label' ($cmd).\n\n¿Quieres instalarlo ahora para que funcione?"; then
+    install_pkgs "${pkgs[@]}" || return 1
+  fi
+  have "$cmd"
+}
+
+# Dependencias (ofrece instalar si faltan)
+if ! have sqlite3; then
+  ensure_cmd sqlite3 "sqlite3" sqlite || ensure_cmd sqlite3 "sqlite3" sqlite3 || { echo "Falta sqlite3. Instálalo y vuelve a intentar." >&2; exit 1; }
+fi
+if ! have convert && ! have magick; then
+  case "$(pm_detect)" in
+    dnf) ensure_cmd convert "ImageMagick" ImageMagick || true ;;
+    *)   ensure_cmd convert "ImageMagick" imagemagick || true ;;
+  esac
+  if ! have convert && ! have magick; then echo "Falta ImageMagick (convert/magick). Instálalo y vuelve a intentar." >&2; exit 1; fi
+fi
+if ! have kde-material-you-colors; then
+  if ask_install "Falta 'kde-material-you-colors'.\n\n¿Quieres instalarlo ahora? (se usará pip --user o AUR según tu distro)"; then
+    case "$(pm_detect)" in
+      pacman)
+        if have yay; then yay -S --needed --noconfirm kde-material-you-colors || true
+        elif have paru; then paru -S --needed --noconfirm kde-material-you-colors || true
+        else
+          have python3 && python3 -m pip install --user --upgrade kde-material-you-colors || true
+        fi
+        ;;
+      *)
+        if have python3; then
+          have pip3 || python3 -m ensurepip --user >/dev/null 2>&1 || true
+          python3 -m pip install --user --upgrade kde-material-you-colors || true
+        fi
+        ;;
+    esac
+    export PATH="$HOME/.local/bin:$PATH"
+  fi
+fi
+have kde-material-you-colors || { echo "Falta kde-material-you-colors. Instálalo (pip: python3 -m pip install --user kde-material-you-colors) y vuelve a intentar." >&2; exit 1; }
 
 ID="${1:-$(grep -m1 '^last_wallpaper' "$CFG" 2>/dev/null | sed 's/[^0-9]//g')}"
 [ -n "$ID" ] || exit 1
@@ -29,5 +97,7 @@ elif [ ! -f "$IMG" ] && [ -f "$PREVIEW" ]; then
 fi
 [ -f "$IMG" ] || exit 1
 
-convert "${IMG}[0]" -resize 1920x1080 /tmp/current_wallpaper.jpg
+if have magick; then magick "${IMG}[0]" -resize 1920x1080 /tmp/current_wallpaper.jpg
+else convert "${IMG}[0]" -resize 1920x1080 /tmp/current_wallpaper.jpg
+fi
 kde-material-you-colors --file /tmp/current_wallpaper.jpg

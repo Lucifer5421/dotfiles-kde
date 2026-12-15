@@ -1,9 +1,61 @@
 #!/usr/bin/env bash
 # Wrapper portable: lanza selector y aplica colores Material You al cambiar.
 set -euo pipefail
-CFG="${XDG_CONFIG_HOME:-$HOME/.config}/../.var/app/org.waywallen.waywallen/config/waywallen/config.toml"
-# Ruta real de config Flatpak de Waywallen
 CFG="$HOME/.var/app/org.waywallen.waywallen/config/waywallen/config.toml"
+
+have() { command -v "$1" >/dev/null 2>&1; }
+pm_detect() { if have pacman; then echo pacman; elif have dnf; then echo dnf; elif have apt-get; then echo apt; else echo unknown; fi; }
+
+ask_install() {
+  local msg="$1"
+  if have kdialog; then kdialog --title "Dotfiles KDE" --yesno "$msg"
+  elif have zenity; then zenity --question --title="Dotfiles KDE" --text="$msg" --width=420
+  else
+    printf '%s [s/N]: ' "$msg" >&2
+    read -r ans
+    [[ "$ans" =~ ^[sSyY]$ ]]
+  fi
+}
+
+install_pkgs() {
+  local pm; pm=$(pm_detect)
+  local pkgs=("$@")
+  [[ ${#pkgs[@]} -gt 0 ]] || return 1
+  case "$pm" in
+    pacman) sudo pacman -S --needed --noconfirm "${pkgs[@]}" ;;
+    dnf)    sudo dnf install -y "${pkgs[@]}" ;;
+    apt)    sudo apt-get update && sudo apt-get install -y "${pkgs[@]}" ;;
+    *) return 1 ;;
+  esac
+}
+
+ensure_flatpak() {
+  if have flatpak; then return 0; fi
+  if ask_install "Falta 'flatpak'.\n\n¿Quieres instalarlo ahora? (necesario para Waywallen)"; then
+    install_pkgs flatpak || true
+  fi
+  have flatpak
+}
+
+ensure_waywallen() {
+  have flatpak || return 1
+  if flatpak info org.waywallen.waywallen >/dev/null 2>&1; then return 0; fi
+  if ask_install "Falta Waywallen (org.waywallen.waywallen).\n\n¿Quieres instalarlo ahora desde Flathub?"; then
+    flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo --user 2>/dev/null || \
+      sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo || true
+    flatpak install -y flathub org.waywallen.waywallen || flatpak install -y --user flathub org.waywallen.waywallen || true
+  fi
+  flatpak info org.waywallen.waywallen >/dev/null 2>&1
+}
+
+if ! ensure_flatpak; then
+  echo "Falta flatpak. Instálalo para usar el selector de fondos." >&2
+  exit 1
+fi
+if ! ensure_waywallen; then
+  echo "Falta Waywallen. Instálalo: flatpak install flathub org.waywallen.waywallen" >&2
+  exit 1
+fi
 
 flatpak kill org.waywallen.waywallen 2>/dev/null || true
 sleep 1

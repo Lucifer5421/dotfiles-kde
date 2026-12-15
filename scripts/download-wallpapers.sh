@@ -8,9 +8,57 @@ REPO_URL_DEFAULT="https://github.com/Lucifer5421/dotfiles-kde"
 REPO_URL="${REPO_URL:-$REPO_URL_DEFAULT}"
 BASE_URL="$REPO_URL/releases/latest/download"
 
+ensure_downloader || { echo "ERROR: necesitas curl o wget instalado." >&2; exit 1; }
+ensure_unzip || { echo "ERROR: necesitas unzip o python3 para extraer." >&2; exit 1; }
+
 mkdir -p "$DEST_DIR"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+
+have() { command -v "$1" >/dev/null 2>&1; }
+pm_detect() { if have pacman; then echo pacman; elif have dnf; then echo dnf; elif have apt-get; then echo apt; else echo unknown; fi; }
+
+ask_install() {
+  local msg="$1"
+  if have kdialog; then kdialog --title "Dotfiles KDE" --yesno "$msg"
+  elif have zenity; then zenity --question --title="Dotfiles KDE" --text="$msg" --width=420
+  else
+    printf '%s [s/N]: ' "$msg" >&2
+    read -r ans
+    [[ "$ans" =~ ^[sSyY]$ ]]
+  fi
+}
+
+install_pkgs() {
+  local pm; pm=$(pm_detect)
+  local pkgs=("$@")
+  case "$pm" in
+    pacman) sudo pacman -S --needed --noconfirm "${pkgs[@]}" ;;
+    dnf)    sudo dnf install -y "${pkgs[@]}" ;;
+    apt)    sudo apt-get update && sudo apt-get install -y "${pkgs[@]}" ;;
+    *) return 1 ;;
+  esac
+}
+
+ensure_downloader() {
+  if have curl || have wget; then return 0; fi
+  if ask_install "Falta 'curl/wget' (necesario para descargar).
+
+¿Quieres instalar curl ahora?"; then
+    install_pkgs curl || true
+  fi
+  have curl || have wget
+}
+
+ensure_unzip() {
+  if have unzip || have python3; then return 0; fi
+  if ask_install "Falta 'unzip' o 'python3' para extraer los wallpapers.
+
+¿Quieres instalar unzip ahora?"; then
+    install_pkgs unzip || true
+  fi
+  have unzip || have python3
+}
 
 download() {
   local url="$1" out="$2"
