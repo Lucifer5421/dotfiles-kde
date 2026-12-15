@@ -70,6 +70,7 @@ El instalador detecta tu distro (Fedora/Ubuntu/Arch), muestra una **ventana** (k
 Mis wallpapers no van dentro del git (pesan). Se descargan desde el **Release** del repo:
 
 ```bash
+cd ~/dotfiles-kde
 ./scripts/download-wallpapers.sh ~/Pictures/Wallpapers
 ```
 
