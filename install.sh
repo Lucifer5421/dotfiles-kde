@@ -179,8 +179,24 @@ install_pkgs() {
   log "Instalando paquetes: ${pkgs[*]}"
   case "$PM" in
     pacman)
-      # try to install; ignore missing (AUR not handled automatically)
-      sudo pacman -S --needed --noconfirm "${pkgs[@]}" 2>&1 | tee -a "$LOG_FILE" || true
+      # install repo packages first; fallback to AUR helper for missing ones
+      local missing=() ok=()
+      for p in "${pkgs[@]}"; do
+        if pacman -Si "$p" >/dev/null 2>&1; then ok+=("$p"); else missing+=("$p"); fi
+      done
+      if [[ ${#ok[@]} -gt 0 ]]; then
+        sudo pacman -S --needed --noconfirm "${ok[@]}" 2>&1 | tee -a "$LOG_FILE" || true
+      fi
+      if [[ ${#missing[@]} -gt 0 ]]; then
+        log "Paquetes no encontrados en repos oficiales (intentando AUR): ${missing[*]}"
+        if have yay; then
+          yay -S --needed --noconfirm "${missing[@]}" 2>&1 | tee -a "$LOG_FILE" || true
+        elif have paru; then
+          paru -S --needed --noconfirm "${missing[@]}" 2>&1 | tee -a "$LOG_FILE" || true
+        else
+          log "AVISO: sin yay/paru no puedo instalar desde AUR: ${missing[*]}"
+        fi
+      fi
       ;;
     dnf)
       sudo dnf install -y "${pkgs[@]}" 2>&1 | tee -a "$LOG_FILE" || true
@@ -300,6 +316,7 @@ install_wallpaper_selector() {
       if ! have kde-material-you-colors; then
         log "Instalando kde-material-you-colors (pip)..."
         if ! have python3; then install_pkgs python3 2>/dev/null || true; fi
+      if ! have python3 && have pacman; then install_pkgs python 2>/dev/null || true; fi
         if have python3; then
           python3 -m pip --version >/dev/null 2>&1 || python3 -m ensurepip --user >/dev/null 2>&1 || install_pkgs python3-pip 2>/dev/null || true
           python3 -m pip install --user --upgrade kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true
@@ -334,6 +351,15 @@ apply_shortcuts() {
   # Write/merge minimal shortcuts via kwriteconfig6/5
   local kw=()
   if have kwriteconfig6; then kw=(kwriteconfig6); elif have kwriteconfig5; then kw=(kwriteconfig5); fi
+
+  # Always install the full shortcuts file as base (contains all my shortcuts/custom commands)
+  # then overlay the critical ones with kwriteconfig for robustness.
+  mkdir -p "$HOME/.config"
+  if [[ -f "$REPO_DIR/config/kde/kglobalshortcutsrc" ]]; then
+    backup_if_exists "$HOME/.config/kglobalshortcutsrc"
+    install -m 0644 "$REPO_DIR/config/kde/kglobalshortcutsrc" "$HOME/.config/kglobalshortcutsrc"
+  fi
+
   if [[ ${#kw[@]} -gt 0 ]]; then
     log "Aplicando atajos de teclado (KDE)..."
     "${kw[@]}" --file kglobalshortcutsrc --group services --group org.kde.dolphin.desktop --key _launch "Meta+E" || true
@@ -347,10 +373,6 @@ apply_shortcuts() {
     if [[ -f /usr/share/applications/brave-browser.desktop ]] || [[ -f "$HOME/.local/share/applications/brave-browser.desktop" ]]; then
       "${kw[@]}" --file kglobalshortcutsrc --group services --group brave-browser.desktop --key _launch "Alt+R" || true
     fi
-  else
-    # Fallback: copy full config file (safe ones) if kwriteconfig not present
-    mkdir -p "$HOME/.config"
-    cp -f "$REPO_DIR/config/kde/kglobalshortcutsrc" "$HOME/.config/kglobalshortcutsrc" || true
   fi
 
   # .desktop for wallpaper selector shortcut target
@@ -380,10 +402,14 @@ Categories=System;TerminalEmulator;
 EOF
   fi
 
-  # reload shortcuts if possible
-  if have kquitapp6; then kquitapp6 kglobalaccel >/dev/null 2>&1 || true; fi
+  # reload shortcuts if possible (Plasma 6 / 5)
+  if have qdbus6; then qdbus6 org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.reloadConfig >/dev/null 2>&1 || true; fi
+  if have qdbus; then qdbus org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.reloadConfig >/dev/null 2>&1 || true; fi
+  if have kquitapp6; then kquitapp6 kglobalaccel >/dev/null 2>&1 || kquitapp6 kglobalaccel6 >/dev/null 2>&1 || true; fi
   if have kglobalaccel6; then kglobalaccel6 >/dev/null 2>&1 & fi
-  if have systemctl; then systemctl --user restart plasma-kglobalaccel.service >/dev/null 2>&1 || true; fi
+  if have systemctl; then systemctl --user restart plasma-kglobalaccel.service >/dev/null 2>&1 || systemctl --user restart plasma-kglobalaccel6.service >/dev/null 2>&1 || true; fi
+  # Ensure kglobalacceld is running (Plasma 6)
+  if have kglobalacceld6; then pgrep -x kglobalacceld6 >/dev/null 2>&1 || kglobalacceld6 >/dev/null 2>&1 & fi
 }
 
 install_kitty_config() {

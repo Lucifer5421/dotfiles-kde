@@ -8,13 +8,6 @@ REPO_URL_DEFAULT="https://github.com/Lucifer5421/dotfiles-kde"
 REPO_URL="${REPO_URL:-$REPO_URL_DEFAULT}"
 BASE_URL="$REPO_URL/releases/latest/download"
 
-ensure_downloader || { echo "ERROR: necesitas curl o wget instalado." >&2; exit 1; }
-ensure_unzip || { echo "ERROR: necesitas unzip o python3 para extraer." >&2; exit 1; }
-
-mkdir -p "$DEST_DIR"
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
-
 have() { command -v "$1" >/dev/null 2>&1; }
 pm_detect() { if have pacman; then echo pacman; elif have dnf; then echo dnf; elif have apt-get; then echo apt; else echo unknown; fi; }
 
@@ -42,9 +35,7 @@ install_pkgs() {
 
 ensure_downloader() {
   if have curl || have wget; then return 0; fi
-  if ask_install "Falta 'curl/wget' (necesario para descargar).
-
-¿Quieres instalar curl ahora?"; then
+  if ask_install "Falta 'curl/wget' (necesario para descargar).\n\n¿Quieres instalar curl ahora?"; then
     install_pkgs curl || true
   fi
   have curl || have wget
@@ -52,9 +43,7 @@ ensure_downloader() {
 
 ensure_unzip() {
   if have unzip || have python3; then return 0; fi
-  if ask_install "Falta 'unzip' o 'python3' para extraer los wallpapers.
-
-¿Quieres instalar unzip ahora?"; then
+  if ask_install "Falta 'unzip' o 'python3' para extraer los wallpapers.\n\n¿Quieres instalar unzip ahora?"; then
     install_pkgs unzip || true
   fi
   have unzip || have python3
@@ -79,6 +68,13 @@ extract_zip() {
     python3 -m zipfile -e "$zip" "$DEST_DIR"
   fi
 }
+
+ensure_downloader || { echo "ERROR: necesitas curl o wget instalado." >&2; exit 1; }
+ensure_unzip || { echo "ERROR: necesitas unzip o python3 para extraer." >&2; exit 1; }
+
+mkdir -p "$DEST_DIR"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
 
 # 1) Intentar un solo archivo wallpapers.zip
 if download "$BASE_URL/wallpapers.zip" "$TMP/wallpapers.zip" 2>/dev/null; then
