@@ -153,9 +153,9 @@ pkgs_for() {
   case "$item" in
     core_wallpaper)
       case "$PM" in
-        pacman) echo "flatpak sqlite imagemagick qt6-tools python-gobject gtk3 gtk-layer-shell curl unzip" ;;
-        dnf)    echo "flatpak sqlite ImageMagick qt6-qttools python3-gobject gtk3 gtk-layer-shell curl unzip" ;;
-        apt)    echo "flatpak sqlite3 imagemagick qt6-tools-dev-tools python3-gi gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1 curl unzip" ;;
+        pacman) echo "flatpak sqlite imagemagick qt6-tools python-gobject python-cairo gtk3 gtk-layer-shell curl unzip" ;;
+        dnf)    echo "flatpak sqlite ImageMagick qt6-qttools python3-gobject python3-cairo gtk3 gtk-layer-shell curl unzip" ;;
+        apt)    echo "flatpak sqlite3 imagemagick qt6-tools-dev-tools python3-gi python3-cairo gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1 curl unzip" ;;
       esac
       ;;
     kitty)
