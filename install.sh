@@ -277,7 +277,7 @@ install_glassy_music() {
   esac
   local url="https://github.com/NanKillBro/glassy-music-nankill/releases/download/v${version}/${asset}"
   local tmp; tmp="$(mktemp -d)"
-  trap 'rm -rf "$tmp"' RETURN
+  trap 'rm -rf "${tmp:-}"' RETURN
   log "Descargando: $url"
   if have curl; then curl -fL --retry 3 -o "$tmp/glassy.tar.gz" "$url" 2>&1 | tee -a "$LOG_FILE" || { log "AVISO: no se pudo descargar Glassy Music"; return 0; }
   elif have wget; then wget -O "$tmp/glassy.tar.gz" "$url" 2>&1 | tee -a "$LOG_FILE" || { log "AVISO: no se pudo descargar Glassy Music"; return 0; }
@@ -727,7 +727,7 @@ main() {
 
   local done_msg="Instalación terminada.\n\nAtajos:\n- Ctrl+Meta: selector de fondos (Waywallen)\n- Meta+E: Dolphin (archivos)\n- Ctrl+Enter: Kitty (terminal)\n- Ctrl+Shift+X: Glassy Music (si lo instalaste)\n\nRecomendado: cierra sesión y vuelve a entrar para aplicar paneles/tema/atajos.\nSi instalaste Waywallen, ábrelo una vez para indexar tus wallpapers.\nLog: $LOG_FILE"
   if [[ "$AUTO" == "1" ]]; then
-    log "== $done_msg"
+    printf "%s\n" "== $done_msg"
   else
     info_box "Listo" "$done_msg"
   fi
