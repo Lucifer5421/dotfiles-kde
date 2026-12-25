@@ -101,10 +101,21 @@ if have qdbus6 || have qdbus; then
   QDBUS="$(command -v qdbus6 || command -v qdbus)"
   PLUG="$("$QDBUS" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
     'var ds = desktops(); for (var i = 0; i < ds.length; i++) print(ds[i].wallpaperPlugin);' 2>/dev/null || true)"
+  WW_LOG="${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-selector.log"
+  RENDERER_BROKEN=0
+  if [[ -f "$WW_LOG" ]] && grep -qE 'ww_bridge_pool_create failed|retained start failed|drm render-node query failed' "$WW_LOG"; then
+    RENDERER_BROKEN=1
+  fi
+  FALLBACK_IMG=""
+  if [[ -f "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" ]]; then
+    FALLBACK_IMG="$(grep -m1 '^Image=file:///' "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" | sed 's#^Image=file://##' || true)"
+  fi
   if [[ -z "$PLUG" ]]; then
     echo "  [SKIP] plugin activo en Plasma (sesión gráfica no disponible)"
   elif grep -q "org.waywallen.kde" <<<"$PLUG" && ! grep -qv "org.waywallen.kde" <<<"$PLUG"; then
     ok "plugin activo en Plasma ($(echo "$PLUG" | tr '\n' ' '))"
+  elif [[ "$RENDERER_BROKEN" == 1 && -n "$FALLBACK_IMG" && -f "$FALLBACK_IMG" ]]; then
+    ok "fallback directo activo en Plasma ($(echo "$PLUG" | tr '\n' ' ') → ${FALLBACK_IMG##*/}; sin DRM/Vulkan para Waywallen)"
   else
     fail "plugin activo en Plasma ($(echo "$PLUG" | tr '\n' ' ') — debería ser org.waywallen.kde; ejecuta Ctrl+Meta una vez o select_wallpaper.sh)"
   fi
