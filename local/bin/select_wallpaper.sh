@@ -103,7 +103,7 @@ pkill -f "select_wallpaper_watch" 2>/dev/null || true
       local qdbus; qdbus="$(command -v qdbus6 || command -v qdbus || true)"
       [ -n "$qdbus" ] || return 0
       local log="${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-selector.log"
-      grep -qE 'ww_bridge_pool_create failed|retained start failed' "$log" 2>/dev/null && return 0
+      grep -qE "ww_bridge_pool_create failed|retained start failed" "$log" 2>/dev/null && return 0
       "$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
 var ds = desktops();
 for (var i = 0; i < ds.length; i++) {
