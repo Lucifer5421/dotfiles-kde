@@ -102,6 +102,7 @@ pkill -f "select_wallpaper_watch" 2>/dev/null || true
     ensure_plugin() {
       local qdbus; qdbus="$(command -v qdbus6 || command -v qdbus || true)"
       [ -n "$qdbus" ] || return 0
+      grep -qE 'ww_bridge_pool_create failed|retained start failed' "'"$WW_LOG"'" 2>/dev/null && return 0
       "$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
 var ds = desktops();
 for (var i = 0; i < ds.length; i++) {
@@ -122,4 +123,16 @@ for (var i = 0; i < ds.length; i++) {
   '
 ) &
 
-exec flatpak run org.waywallen.waywallen >> "$WW_LOG" 2>&1
+# Lanzar Waywallen; si su renderer Vulkan/DRM falla (p. ej. VirtualBox o GPU
+# sin nodo de render), usar el selector de panal que aplica la imagen
+# directamente en Plasma para que SIEMPRE se vea la selección.
+flatpak run org.waywallen.waywallen >> "$WW_LOG" 2>&1 &
+WW_PID=$!
+sleep 4
+if tail -n 80 "$WW_LOG" | grep -qE 'ww_bridge_pool_create failed|retained start failed'; then
+  echo "Waywallen renderer no disponible (sin DRM/Vulkan): usando selector de panal." >&2
+  flatpak kill org.waywallen.waywallen >/dev/null 2>&1 || true
+  kill "$WW_PID" 2>/dev/null || true
+  exec "$HOME/.local/bin/wallpaper_picker.sh"
+fi
+wait "$WW_PID"

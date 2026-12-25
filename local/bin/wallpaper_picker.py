@@ -47,13 +47,37 @@ CONFIG_PATH = os.path.join(
 )
 
 
+def waywallen_renderer_broken():
+    """True si el renderer Vulkan/DRM de Waywallen falló (VM / sin GPU)."""
+    log_path = os.path.join(
+        os.environ.get("XDG_CACHE_HOME", os.path.join(HOME, ".cache")),
+        "waywallen-selector.log",
+    )
+    try:
+        with open(log_path, "r", errors="replace") as f:
+            tail = f.read()[-20000:]
+        return any(
+            s in tail
+            for s in (
+                "ww_bridge_pool_create failed",
+                "retained start failed",
+                "drm render-node query failed",
+            )
+        )
+    except OSError:
+        return False
+
+
 def ensure_waywallen_plugin():
     """Restaura el plugin de Plasma si un reinicio del daemon lo dejó en org.kde.image.
 
     Sin esto, ApplyById cambia el ID en el daemon pero el escritorio sigue
     mostrando el fondo estático previo, que es exactamente el síntoma
-    "selecciono imagen y no cambia".
+    "selecciono imagen y no cambia". Si el renderer de Waywallen no funciona,
+    NO se restaura: el fallback de wallpaper_colors.sh aplica org.kde.image.
     """
+    if waywallen_renderer_broken():
+        return False
     qdbus = shutil.which("qdbus6") or shutil.which("qdbus")
     if not qdbus:
         logging.warning("No hay qdbus; no se puede verificar el plugin de Plasma")
@@ -915,18 +939,19 @@ class WallpaperPicker:
             return
 
         if result.returncode != 0:
-            logging.error(
-                "busctl falló rc=%s stdout=%r stderr=%r",
-                result.returncode, result.stdout, result.stderr,
+            # Sin renderer Vulkan/DRM (p. ej. VirtualBox), ApplyById falla,
+            # pero el fallback de wallpaper_colors.sh aplica la imagen
+            # directamente en Plasma: no abortar la selección.
+            logging.warning(
+                "ApplyById falló (rc=%s); aplicando fallback directo: %s",
+                result.returncode, result.stderr.strip(),
             )
-            self.flash_error()
-            return
-
-        logging.info("busctl OK: %s", result.stdout.strip())
-        # Si el daemon se reinició, Plasma puede haber vuelto al fondo estático
-        # (org.kde.image). Restaurar el plugin aquí evita que el ID cambiado no
-        # se vea en el escritorio.
-        ensure_waywallen_plugin()
+        else:
+            logging.info("busctl OK: %s", result.stdout.strip())
+            # Si el daemon se reinició, Plasma puede haber vuelto al fondo estático
+            # (org.kde.image). Restaurar el plugin aquí evita que el ID cambiado no
+            # se vea en el escritorio.
+            ensure_waywallen_plugin()
         # Los colores se aplican un segundo después, como en el rofi original.
         shell_command = (
             "sleep 1; exec {} {} >>{} 2>&1"
