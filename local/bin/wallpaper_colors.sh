@@ -142,4 +142,9 @@ apply_direct_wallpaper_fallback
 if have magick; then magick "${IMG}[0]" -resize 1920x1080 /tmp/current_wallpaper.jpg
 else convert "${IMG}[0]" -resize 1920x1080 /tmp/current_wallpaper.jpg
 fi
-kde-material-you-colors --file /tmp/current_wallpaper.jpg
+# timeout evita que un fallo de plasma-apply-colorscheme bloquee el selector
+if have timeout; then
+  timeout 25 kde-material-you-colors --file /tmp/current_wallpaper.jpg || true
+else
+  kde-material-you-colors --file /tmp/current_wallpaper.jpg || true
+fi
