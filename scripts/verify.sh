@@ -88,6 +88,20 @@ echo "--- Plasmoids / tema / iconos / cursor ---"
 chk_dir "$HOME/.local/share/plasma/plasmoids/AndromedaLauncher" "plasmoid AndromedaLauncher"
 chk_dir "$HOME/.local/share/plasma/plasmoids/com.mike.timestats" "plasmoid com.mike.timestats"
 chk_dir "$HOME/.local/share/plasma/wallpapers/org.waywallen.kde" "plugin wallpaper org.waywallen.kde"
+# Runtime check: if Plasma is running, the active desktop must use Waywallen
+# (otherwise selecting an image in Ctrl+Meta does not display it).
+if have qdbus6 || have qdbus; then
+  QDBUS="$(command -v qdbus6 || command -v qdbus)"
+  PLUG="$("$QDBUS" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+    'var ds = desktops(); for (var i = 0; i < ds.length; i++) print(ds[i].wallpaperPlugin);' 2>/dev/null || true)"
+  if [[ -z "$PLUG" ]]; then
+    echo "  [SKIP] plugin activo en Plasma (sesión gráfica no disponible)"
+  elif grep -q "org.waywallen.kde" <<<"$PLUG" && ! grep -qv "org.waywallen.kde" <<<"$PLUG"; then
+    ok "plugin activo en Plasma ($(echo "$PLUG" | tr '\n' ' '))"
+  else
+    fail "plugin activo en Plasma ($(echo "$PLUG" | tr '\n' ' ') — debería ser org.waywallen.kde; ejecuta Ctrl+Meta una vez o select_wallpaper.sh)"
+  fi
+fi
 chk_dir "$HOME/.local/share/plasma/desktoptheme/Ant-Dark" "tema plasma Ant-Dark"
 chk_dir "$HOME/.local/share/plasma/look-and-feel/archsimpleblue" "look-and-feel/splash archsimpleblue"
 chk_dir "$HOME/.icons/ArchCursorTheme" "cursor ArchCursorTheme"
