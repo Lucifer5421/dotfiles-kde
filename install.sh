@@ -407,6 +407,13 @@ apply_shortcuts() {
     fi
   fi
 
+  # Reinstalar el archivo completo para garantizar que todos los grupos
+  # (incluido [services][net.local.select_wallpaper.sh.desktop] y
+  # [services][org.kde.dolphin.desktop]) estén presentes.
+  if [[ -f "$REPO_DIR/config/kde/kglobalshortcutsrc" ]]; then
+    install -m 0644 "$REPO_DIR/config/kde/kglobalshortcutsrc" "$HOME/.config/kglobalshortcutsrc"
+  fi
+
   # .desktop for wallpaper selector shortcut target
   mkdir -p "$HOME/.local/share/applications"
   cat > "$HOME/.local/share/applications/net.local.select_wallpaper.sh.desktop" <<EOF
