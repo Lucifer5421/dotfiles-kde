@@ -30,6 +30,24 @@ install_pkgs() {
   esac
 }
 
+# Si el daemon de Waywallen se reinicia, Plasma puede volver al plugin
+# estático (org.kde.image): la imagen seleccionada se aplica en la BD pero
+# NO se muestra en el escritorio. Restaurar el plugin garantiza que se vea.
+ensure_waywallen_plugin() {
+  local qdbus
+  qdbus="$(command -v qdbus6 || command -v qdbus || true)"
+  [[ -n "$qdbus" ]] || return 0
+  "$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+var ds = desktops();
+for (var i = 0; i < ds.length; i++) {
+  if (ds[i].wallpaperPlugin !== "org.waywallen.kde") {
+    ds[i].wallpaperPlugin = "org.waywallen.kde";
+    print("restaurado screen=" + ds[i].screen);
+  }
+}
+' >/dev/null 2>&1 || true
+}
+
 ensure_flatpak() {
   if have flatpak; then return 0; fi
   if ask_install "Falta 'flatpak'.\n\n¿Quieres instalarlo ahora? (necesario para Waywallen)"; then
@@ -58,19 +76,33 @@ if ! ensure_waywallen; then
   exit 1
 fi
 
+ensure_waywallen_plugin
+
 flatpak kill org.waywallen.waywallen 2>/dev/null || true
 sleep 1
+ensure_waywallen_plugin
 
 pkill -f "select_wallpaper_watch" 2>/dev/null || true
 
 (
   exec -a select_wallpaper_watch bash -c '
     CFG="'"$CFG"'"
+    ensure_plugin() {
+      local qdbus; qdbus="$(command -v qdbus6 || command -v qdbus || true)"
+      [ -n "$qdbus" ] || return 0
+      "$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
+var ds = desktops();
+for (var i = 0; i < ds.length; i++) {
+  if (ds[i].wallpaperPlugin !== \"org.waywallen.kde\") ds[i].wallpaperPlugin = \"org.waywallen.kde\";
+}
+" >/dev/null 2>&1 || true
+    }
     last=$(grep -m1 "^last_wallpaper" "$CFG" 2>/dev/null || true)
     while true; do
       now=$(grep -m1 "^last_wallpaper" "$CFG" 2>/dev/null || true)
       if [ -n "$now" ] && [ "$now" != "$last" ]; then
         last="$now"
+        ensure_plugin
         "$HOME/.local/bin/wallpaper_colors.sh" || true
       fi
       sleep 2

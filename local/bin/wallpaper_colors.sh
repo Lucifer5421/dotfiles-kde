@@ -98,6 +98,21 @@ elif [ ! -f "$IMG" ] && [ -f "$PREVIEW" ]; then
 fi
 [ -f "$IMG" ] || exit 1
 
+# Restaurar plugin de Waywallen si Plasma volvió al fondo estático,
+# para que la imagen seleccionada se muestre siempre en el escritorio.
+ensure_waywallen_plugin() {
+  local qdbus
+  qdbus="$(command -v qdbus6 || command -v qdbus || true)"
+  [[ -n "$qdbus" ]] || return 0
+  "$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+var ds = desktops();
+for (var i = 0; i < ds.length; i++) {
+  if (ds[i].wallpaperPlugin !== "org.waywallen.kde") ds[i].wallpaperPlugin = "org.waywallen.kde";
+}
+' >/dev/null 2>&1 || true
+}
+ensure_waywallen_plugin
+
 if have magick; then magick "${IMG}[0]" -resize 1920x1080 /tmp/current_wallpaper.jpg
 else convert "${IMG}[0]" -resize 1920x1080 /tmp/current_wallpaper.jpg
 fi
