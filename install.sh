@@ -356,6 +356,7 @@ install_wallpaper_selector() {
   # askpass helper so standalone scripts work with SUDO_PASS (SSH / non-TTY)
   mkdir -p "$HOME/.local/lib/dotfiles-kde"
   install -m 0644 "$REPO_DIR/lib/askpass.sh" "$HOME/.local/lib/dotfiles-kde/askpass.sh"
+  install -m 0755 "$REPO_DIR/scripts/setup_waywallen_library.sh" "$HOME/.local/lib/dotfiles-kde/setup_waywallen_library.sh"
 
   # Waywallen
   install_flatpak_app org.waywallen.waywallen
@@ -724,6 +725,8 @@ main() {
   if echo "$selected" | grep -qx "brave"; then install_brave; fi
   if echo "$selected" | grep -qx "spectacle"; then install_spectacle; fi
   if echo "$selected" | grep -qx "wallpapers"; then download_wallpapers; fi
+  # Registrar biblioteca de wallpapers en Waywallen + permiso Flatpak
+  bash "$HOME/.local/lib/dotfiles-kde/setup_waywallen_library.sh" >/dev/null 2>&1 || true
 
   local done_msg="Instalación terminada.\n\nAtajos:\n- Ctrl+Meta: selector de fondos (Waywallen)\n- Meta+E: Dolphin (archivos)\n- Ctrl+Enter: Kitty (terminal)\n- Ctrl+Shift+X: Glassy Music (si lo instalaste)\n\nRecomendado: cierra sesión y vuelve a entrar para aplicar paneles/tema/atajos.\nSi instalaste Waywallen, ábrelo una vez para indexar tus wallpapers.\nLog: $LOG_FILE"
   if [[ "$AUTO" == "1" ]]; then

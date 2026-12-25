@@ -78,6 +78,18 @@ fi
 
 ensure_waywallen_plugin
 
+# Registrar biblioteca de wallpapers y permiso Flatpak si aún no está
+if [ -f "$HOME/.local/lib/dotfiles-kde/setup_waywallen_library.sh" ]; then
+  bash "$HOME/.local/lib/dotfiles-kde/setup_waywallen_library.sh" >/dev/null 2>&1 || true
+fi
+
+WW_LOG="${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-selector.log"
+mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
+# Limitar el tamaño del log para poder detectar fallos del renderer
+if [ -f "$WW_LOG" ] && [ "$(wc -c < "$WW_LOG")" -gt 2000000 ]; then
+  tail -c 400000 "$WW_LOG" > "$WW_LOG.tmp" && mv "$WW_LOG.tmp" "$WW_LOG"
+fi
+
 flatpak kill org.waywallen.waywallen 2>/dev/null || true
 sleep 1
 ensure_waywallen_plugin
@@ -110,4 +122,4 @@ for (var i = 0; i < ds.length; i++) {
   '
 ) &
 
-exec flatpak run org.waywallen.waywallen
+exec flatpak run org.waywallen.waywallen >> "$WW_LOG" 2>&1

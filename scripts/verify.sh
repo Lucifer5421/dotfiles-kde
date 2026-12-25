@@ -38,6 +38,13 @@ chk_cmd kde-material-you-colors "kde-material-you-colors"
 if have flatpak; then
   flatpak info org.waywallen.waywallen >/dev/null 2>&1 && ok "Waywallen (flatpak)" || fail "Waywallen (flatpak) no instalado"
   flatpak remotes --columns=name 2>/dev/null | grep -qx flathub && ok "Flathub remote" || fail "Flathub remote"
+  flatpak override --user --show org.waywallen.waywallen 2>/dev/null | grep -q "Pictures/Wallpapers" && \
+    ok "acceso Flatpak a Pictures/Wallpapers" || fail "acceso Flatpak a Pictures/Wallpapers"
+fi
+WW_DB="$HOME/.var/app/org.waywallen.waywallen/data/waywallen/waywallen-v2.db"
+if have sqlite3 && [[ -f "$WW_DB" ]]; then
+  WW_ITEMS="$(sqlite3 "$WW_DB" 'SELECT count(*) FROM item;' 2>/dev/null || echo 0)"
+  if [[ "${WW_ITEMS:-0}" -ge 50 ]]; then ok "biblioteca Waywallen indexada ($WW_ITEMS fondos)"; else fail "biblioteca Waywallen indexada ($WW_ITEMS fondos; ejecuta select_wallpaper.sh)"; fi
 fi
 if have pacman; then
   have yay && ok "AUR helper (yay)" || (have paru && ok "AUR helper (paru)" || fail "AUR helper (yay/paru) — necesario para paquetes AUR")

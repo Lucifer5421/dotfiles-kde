@@ -85,7 +85,7 @@ IMG=$(sqlite3 "$DB" "SELECT l.path || '/' || i.path FROM item i JOIN library l O
 PREVIEW=$(sqlite3 "$DB" "SELECT CASE WHEN IFNULL(i.preview_path,'')<>'' THEN l.path||'/'||i.preview_path ELSE '' END FROM item i JOIN library l ON i.library_id=l.id WHERE i.id=$ID;")
 
 # Traducir la ruta del portal de Flatpak a la ruta real (configurable)
-IMG=$(echo "$IMG" | sed -E "s#/run/user/[0-9]+/doc/[^/]+/fondos#$WALLPAPERS_DIR#")
+IMG=$(echo "$IMG" | sed -E "s#/run/user/[0-9]+/doc/[^/]+/(fondos|Pictures/Wallpapers|Wallpapers)#$WALLPAPERS_DIR#")
 
 # Escenas y web: usar su imagen de vista previa
 [ -n "$PREVIEW" ] && [ -f "$PREVIEW" ] && IMG="$PREVIEW"
@@ -112,6 +112,32 @@ for (var i = 0; i < ds.length; i++) {
 ' >/dev/null 2>&1 || true
 }
 ensure_waywallen_plugin
+
+# En máquinas sin nodo DRM/Vulkan usable (p. ej. VirtualBox), el renderer de
+# Waywallen falla y el fondo NO cambia aunque el ID se haya aplicado. En ese
+# caso aplicamos la imagen directamente a Plasma (org.kde.image) para que la
+# selección siempre se muestre en el escritorio.
+apply_direct_wallpaper_fallback() {
+  local ww_log="${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-selector.log"
+  [ -f "$ww_log" ] || return 0
+  if ! tail -n 200 "$ww_log" | grep -qE 'ww_bridge_pool_create failed|retained start failed|drm render-node query failed'; then
+    return 0
+  fi
+  local qdbus
+  qdbus="$(command -v qdbus6 || command -v qdbus || true)"
+  [ -n "$qdbus" ] || return 0
+  local url="${IMG//\\/\\\\}"
+  url="${url//\"/\\\"}"
+  "$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
+var ds = desktops();
+for (var i = 0; i < ds.length; i++) {
+  ds[i].wallpaperPlugin = 'org.kde.image';
+  ds[i].currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];
+  ds[i].writeConfig('Image', 'file://$url');
+}
+" >/dev/null 2>&1 || true
+}
+apply_direct_wallpaper_fallback
 
 if have magick; then magick "${IMG}[0]" -resize 1920x1080 /tmp/current_wallpaper.jpg
 else convert "${IMG}[0]" -resize 1920x1080 /tmp/current_wallpaper.jpg
