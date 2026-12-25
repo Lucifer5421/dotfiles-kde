@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -u
+[[ -f "$HOME/.local/lib/dotfiles-kde/askpass.sh" ]] && source "$HOME/.local/lib/dotfiles-kde/askpass.sh"
 
 CFG="$HOME/.var/app/org.waywallen.waywallen/config/waywallen/config.toml"
 DB="$HOME/.var/app/org.waywallen.waywallen/data/waywallen/waywallen-v2.db"

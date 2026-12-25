@@ -71,7 +71,35 @@ Scripts en `local/bin/`:
 
 > Nota: el layout de paneles/relojes y el tema global se aplican como **opciones** (preseleccionadas) porque dependen de temas/iconos/plasmoids instalados. Si falta algún tema/icono, Plasma usa el predeterminado.
 
-## 🚀 Instalación (paso a paso, desde cero)
+## ⚡ Auto-installer (un solo comando, sin preguntas)
+
+Instala **todo** con todas las dependencias, sin ventanas ni prompts (ideal para máquina nueva, SSH o VirtualBox):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Lucifer5421/dotfiles-kde/main/bootstrap.sh | bash
+```
+
+Si `sudo` pide contraseña y no hay terminal interactiva (SSH / `guestcontrol` / pipe):
+
+```bash
+SUDO_PASS='tu_contraseña' bash -c 'curl -fsSL https://raw.githubusercontent.com/Lucifer5421/dotfiles-kde/main/bootstrap.sh | bash'
+```
+
+O, ya dentro del repo:
+
+```bash
+SUDO_PASS='tu_contraseña' ./autoinstall.sh     # equivale a ./install.sh --auto
+./scripts/verify.sh                              # comprueba qué quedó OK / FAIL
+```
+
+**Qué resuelve el auto-installer automáticamente:**
+- Arch: arranca `yay` desde su release binaria si no hay AUR helper, e instala por AUR `kwin-polonium-git`, `brave-bin`, `darkly-bin`, `zsh-theme-powerlevel10k`, `zsh-sudo`, `kde-material-you-colors`.
+- Fedora / Ubuntu: repo oficial de Brave, Polonium como KWin script (`.kwinscript`) en `~/.local/share/kwin/scripts/polonium`, `kde-material-you-colors` vía pip.
+- Común: `flatpak` + Flathub + Waywallen, `sqlite`, `ImageMagick`, `curl/unzip`, `qdbus`, `kde-material-you-colors`, Kitty, Dolphin, Spectacle, zsh/p10k/plugins, fastfetch/eza/bat/lsd/fzf, Glassy Music y los wallpapers del Release.
+- Contraseña de `sudo`: variables `SUDO_PASS` (usa un helper temporal de askpass en `/tmp`, no guarda la contraseña en el repo).
+- Opcional: `SKIP_COMPONENTS="brave,wallpapers" ./autoinstall.sh` para excluir algún bloque.
+
+## 🚀 Instalación GUI (paso a paso, desde cero)
 
 ### 1) Clonar el repo
 

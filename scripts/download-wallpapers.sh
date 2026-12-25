@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+[[ -f "$SCRIPT_DIR/../lib/askpass.sh" ]] && source "$SCRIPT_DIR/../lib/askpass.sh"
 # Descarga los wallpapers del release del repo.
 # Uso: scripts/download-wallpapers.sh [DEST_DIR]
 

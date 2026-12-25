@@ -7,19 +7,49 @@ set -euo pipefail
 # - Other items are preselected and can be deselected
 
 REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-LOG_FILE="/tmp/dotfiles-kde-install.log"
+LOG_FILE="${LOG_FILE:-/tmp/dotfiles-kde-install.log}"
 : > "$LOG_FILE"
 
+# Auto (unattended) mode: --auto / AUTO=1 / SUDO_PASS set with non-interactive stdin
+AUTO=0
+for arg in "$@"; do
+  [[ "$arg" == "--auto" ]] && AUTO=1
+done
+[[ "${AUTO:-0}" == "1" || -n "${SUDO_PASS:-}" ]] && AUTO=1
+
 # ------------------------- utils -------------------------
+# shellcheck source=lib/askpass.sh
+source "$REPO_DIR/lib/askpass.sh"
 have() { command -v "$1" >/dev/null 2>&1; }
 log() { printf '%s\n' "$*" | tee -a "$LOG_FILE" >&2; }
 die() { log "ERROR: $*"; exit 1; }
 
-need_sudo() {
-  if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
-    have sudo || die "Necesitas sudo."
-    sudo -v
+# Bootstrap yay (prebuilt binary) on Arch when neither yay nor paru exists.
+ensure_aur_helper() {
+  [[ "$PM" == pacman ]] || return 0
+  have yay && return 0
+  have paru && return 0
+  log "No hay AUR helper; instalando yay (binario oficial) sin prompts..."
+  install_pkgs base-devel git || true
+  local arch; arch="$(uname -m)"
+  local asset
+  case "$arch" in
+    x86_64)  asset="yay_13.1.1_x86_64.tar.gz" ;;
+    aarch64) asset="yay_13.1.1_arm64.tar.gz" ;;
+    *) log "AVISO: arquitectura $arch no soportada para yay binario."; return 1 ;;
+  esac
+  local url="https://github.com/Jguer/yay/releases/latest/download/${asset}"
+  local tmp; tmp="$(mktemp -d)"
+  if curl -fL --retry 3 -o "$tmp/yay.tar.gz" "$url" 2>&1 | tee -a "$LOG_FILE"; then
+    tar -xzf "$tmp/yay.tar.gz" -C "$tmp"
+    local bin; bin="$(find "$tmp" -type f -name yay | head -1)"
+    if [[ -n "$bin" ]]; then
+      sudo install -m 0755 "$bin" /usr/local/bin/yay 2>&1 | tee -a "$LOG_FILE" || true
+    fi
   fi
+  rm -rf "$tmp"
+  have yay && log "yay listo: $(command -v yay)" || log "AVISO: no se pudo instalar yay."
+  have yay
 }
 
 detect_pm() {
@@ -34,7 +64,7 @@ PM="$(detect_pm)"
 
 # ------------------------- UI -------------------------
 UI="term"
-if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+if [[ "$AUTO" != "1" && -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
   if have kdialog; then UI="kdialog"; elif have zenity; then UI="zenity"; fi
 fi
 
@@ -189,6 +219,7 @@ install_pkgs() {
       fi
       if [[ ${#missing[@]} -gt 0 ]]; then
         log "Paquetes no encontrados en repos oficiales (intentando AUR): ${missing[*]}"
+        ensure_aur_helper || true
         if have yay; then
           yay -S --needed --noconfirm "${missing[@]}" 2>&1 | tee -a "$LOG_FILE" || true
         elif have paru; then
@@ -301,30 +332,30 @@ install_wallpaper_selector() {
   local deps; deps=$(pkgs_for core_wallpaper)
   install_pkgs $deps
 
-  # kde-material-you-colors (name differs)
-  case "$PM" in
-    pacman)
-      if have yay; then yay -S --needed --noconfirm kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true
-      elif have paru; then paru -S --needed --noconfirm kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true
-      else
-        log "AVISO: no se encontró yay/paru. Intentando instalar kde-material-you-colors con pip --user..."
-        have python3 || install_pkgs python python-pip 2>/dev/null || true
-        if have python3; then python3 -m pip install --user --upgrade kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true; fi
-      fi
-      ;;
-    dnf|apt)
-      if ! have kde-material-you-colors; then
-        log "Instalando kde-material-you-colors (pip)..."
-        if ! have python3; then install_pkgs python3 2>/dev/null || true; fi
-      if ! have python3 && have pacman; then install_pkgs python 2>/dev/null || true; fi
-        if have python3; then
-          python3 -m pip --version >/dev/null 2>&1 || python3 -m ensurepip --user >/dev/null 2>&1 || install_pkgs python3-pip 2>/dev/null || true
-          python3 -m pip install --user --upgrade kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true
+  # kde-material-you-colors: AUR on Arch, pip/venv fallback everywhere
+  if ! have kde-material-you-colors; then
+    case "$PM" in
+      pacman)
+        ensure_aur_helper || true
+        if have yay || have paru; then
+          install_pkgs kde-material-you-colors
         fi
-        export PATH="$HOME/.local/bin:$PATH"
-      fi
-      ;;
-  esac
+        ;;
+    esac
+  fi
+  if ! have kde-material-you-colors; then
+    log "Instalando kde-material-you-colors (pip --user)..."
+    if ! have python3; then install_pkgs python3 2>/dev/null || install_pkgs python 2>/dev/null || true; fi
+    if have python3; then
+      python3 -m pip --version >/dev/null 2>&1 || python3 -m ensurepip --user >/dev/null 2>&1 || install_pkgs python3-pip 2>/dev/null || true
+      python3 -m pip install --user --break-system-packages --upgrade kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" ||         python3 -m pip install --user --upgrade kde-material-you-colors 2>&1 | tee -a "$LOG_FILE" || true
+    fi
+    export PATH="$HOME/.local/bin:$PATH"
+  fi
+
+  # askpass helper so standalone scripts work with SUDO_PASS (SSH / non-TTY)
+  mkdir -p "$HOME/.local/lib/dotfiles-kde"
+  install -m 0644 "$REPO_DIR/lib/askpass.sh" "$HOME/.local/lib/dotfiles-kde/askpass.sh"
 
   # Waywallen
   install_flatpak_app org.waywallen.waywallen
@@ -403,13 +434,19 @@ EOF
   fi
 
   # reload shortcuts if possible (Plasma 6 / 5)
-  if have qdbus6; then qdbus6 org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.reloadConfig >/dev/null 2>&1 || true; fi
-  if have qdbus; then qdbus org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.reloadConfig >/dev/null 2>&1 || true; fi
-  if have kquitapp6; then kquitapp6 kglobalaccel >/dev/null 2>&1 || kquitapp6 kglobalaccel6 >/dev/null 2>&1 || true; fi
-  if have kglobalaccel6; then kglobalaccel6 >/dev/null 2>&1 & fi
-  if have systemctl; then systemctl --user restart plasma-kglobalaccel.service >/dev/null 2>&1 || systemctl --user restart plasma-kglobalaccel6.service >/dev/null 2>&1 || true; fi
-  # Ensure kglobalacceld is running (Plasma 6)
-  if have kglobalacceld6; then pgrep -x kglobalacceld6 >/dev/null 2>&1 || kglobalacceld6 >/dev/null 2>&1 & fi
+  # Plasma 6 kglobalaccel has no reloadConfig(); toggling blockGlobalShortcuts
+  # forces settings reload without restarting the session.
+  if have qdbus6; then
+    qdbus6 org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.blockGlobalShortcuts true >/dev/null 2>&1 || true
+    qdbus6 org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.blockGlobalShortcuts false >/dev/null 2>&1 || true
+  fi
+  if have qdbus; then
+    qdbus org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.blockGlobalShortcuts true >/dev/null 2>&1 || true
+    qdbus org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.blockGlobalShortcuts false >/dev/null 2>&1 || true
+  fi
+  if have systemctl; then
+    systemctl --user restart plasma-kglobalaccel.service >/dev/null 2>&1 ||       systemctl --user restart plasma-kglobalaccel6.service >/dev/null 2>&1 || true
+  fi
 }
 
 install_kitty_config() {
@@ -506,11 +543,8 @@ install_darkly() {
   log "== Instalando Darkly (estilo/decoration, best-effort) =="
   case "$PM" in
     pacman)
-      if have yay; then yay -S --needed --noconfirm darkly-bin 2>&1 | tee -a "$LOG_FILE" || yay -S --needed --noconfirm darkly 2>&1 | tee -a "$LOG_FILE" || true
-      elif have paru; then paru -S --needed --noconfirm darkly-bin 2>&1 | tee -a "$LOG_FILE" || paru -S --needed --noconfirm darkly 2>&1 | tee -a "$LOG_FILE" || true
-      else
-        log "AVISO: instala Darkly manualmente (AUR: darkly-bin) para que el estilo visual sea idéntico."
-      fi
+      ensure_aur_helper || true
+      install_pkgs darkly-bin || install_pkgs darkly ||         log "AVISO: Darkly no pudo instalarse (AUR: darkly-bin)."
       ;;
     dnf|apt)
       log "AVISO: Darkly puede requerir instalación manual en esta distro (paquete/rpm/deb desde su repo). El tema se aplicará cuando esté instalado."
@@ -518,29 +552,35 @@ install_darkly() {
   esac
 }
 
+install_polonium_kwinscript() {
+  log "Instalando Polonium como KWin script (.kwinscript) en ~/.local/share/kwin/scripts/polonium"
+  local url="https://github.com/zeroxoneafour/polonium/releases/download/v1.2.2/polonium.kwinscript"
+  local tmp; tmp="$(mktemp -d)"
+  if curl -fL --retry 3 -o "$tmp/polonium.kwinscript" "$url" 2>&1 | tee -a "$LOG_FILE" &&      unzip -q -o "$tmp/polonium.kwinscript" -d "$tmp/extract" 2>&1 | tee -a "$LOG_FILE"; then
+    mkdir -p "$HOME/.local/share/kwin/scripts/polonium"
+    cp -r "$tmp/extract/pkg/." "$HOME/.local/share/kwin/scripts/polonium/"
+    log "Polonium KWin script instalado."
+  else
+    log "AVISO: no se pudo descargar polonium.kwinscript."
+  fi
+  rm -rf "$tmp"
+}
+
 install_polonium() {
   log "== Instalando Polonium (tiling KWin, para que las ventanas no se abran una encima de otra) =="
   case "$PM" in
     pacman)
-      # Try common package names, then AUR helpers
-      sudo pacman -S --needed --noconfirm polonium 2>&1 | tee -a "$LOG_FILE" ||       sudo pacman -S --needed --noconfirm kwin-scripts-polonium 2>&1 | tee -a "$LOG_FILE" || {
-        if have yay; then yay -S --needed --noconfirm kwin-polonium-git 2>&1 | tee -a "$LOG_FILE" || yay -S --needed --noconfirm polonium 2>&1 | tee -a "$LOG_FILE" || true
-        elif have paru; then paru -S --needed --noconfirm kwin-polonium-git 2>&1 | tee -a "$LOG_FILE" || paru -S --needed --noconfirm polonium 2>&1 | tee -a "$LOG_FILE" || true
-        else
-          log "AVISO: instala Polonium manualmente (AUR: kwin-polonium-git/polonium). Sin esto las ventanas se abrirán una encima de otra."
-        fi
-      }
+      ensure_aur_helper || true
+      install_pkgs kwin-polonium-git || install_polonium_kwinscript
       ;;
     dnf)
-      # Fedora: try package if present, else build/install script from source is manual
-      sudo dnf install -y polonium 2>&1 | tee -a "$LOG_FILE" ||       sudo dnf install -y kwin-polonium 2>&1 | tee -a "$LOG_FILE" ||       log "AVISO: no encontré paquete Polonium en dnf. Instálalo manualmente para tener tiling (ventanas en mosaico)."
+      sudo dnf install -y polonium 2>&1 | tee -a "$LOG_FILE" || install_polonium_kwinscript
       ;;
     apt)
-      # Ubuntu/Debian: usually manual; try common names
-      sudo apt-get install -y kwin-bismuth 2>&1 | tee -a "$LOG_FILE" ||       log "AVISO: Polonium/Bismuth puede requerir instalación manual en Ubuntu/Debian. Sin tiling las ventanas se abrirán una encima de otra."
+      sudo apt-get install -y kwin-bismuth 2>&1 | tee -a "$LOG_FILE" || install_polonium_kwinscript
       ;;
   esac
-  # Enable polonium in kwinrc
+  # Enable polonium in kwinrc (and kwin script loader)
   local kw=()
   if have kwriteconfig6; then kw=(kwriteconfig6); elif have kwriteconfig5; then kw=(kwriteconfig5); fi
   if [[ ${#kw[@]} -gt 0 ]]; then
@@ -552,11 +592,8 @@ install_polonium() {
 install_brave() {
   case "$PM" in
     pacman)
-      if have yay; then yay -S --needed --noconfirm brave-bin 2>&1 | tee -a "$LOG_FILE" || sudo pacman -S --needed --noconfirm brave-bin 2>&1 | tee -a "$LOG_FILE" || true
-      elif have paru; then paru -S --needed --noconfirm brave-bin 2>&1 | tee -a "$LOG_FILE" || sudo pacman -S --needed --noconfirm brave-bin 2>&1 | tee -a "$LOG_FILE" || true
-      else
-        sudo pacman -S --needed --noconfirm brave-bin 2>&1 | tee -a "$LOG_FILE" || log "AVISO: no pude instalar brave-bin automáticamente (puede requerir AUR helper)."
-      fi
+      ensure_aur_helper || true
+      install_pkgs brave-bin || log "AVISO: no pude instalar brave-bin automáticamente."
       ;;
     dnf)
       if ! rpm -q brave-browser >/dev/null 2>&1; then
@@ -624,34 +661,52 @@ download_wallpapers() {
 }
 
 # ------------------------- main -------------------------
+ALL_COMPONENTS=(
+  kitty kde_layout global_theme polonium kdeconfigs dolphin
+  glassy_music wallpapers zsh cli brave spectacle
+)
+
 main() {
   need_sudo
 
-  info_box "Dotfiles KDE Plasma" "Se detectó gestor: ${PM}.\n\nSe instalará SIEMPRE (obligatorio, no desmarcable):\n- Selector de fondos (Waywallen + scripts + colores Material You)\n- Atajo: Ctrl+Meta (selector de fondos)\n- Atajo: Meta+E (Dolphin, gestor de archivos)\n\nLuego podrás elegir (preseleccionado) qué más instalar."
-
-  # Mandatory block (cannot be deselected)
-  if ! yesno "Obligatorio" "Instalar ahora el selector de fondos y sus dependencias (OBLIGATORIO)?\n\nEsto NO se puede desmarcar porque tus scripts lo necesitan."; then
-    info_box "Cancelado" "No se instaló nada. (El bloque del selector de fondos es obligatorio)."
-    exit 0
-  fi
-
-  # Optional selectable items
   local selected
-  selected=$(checklist "Componentes opcionales (preseleccionados)" \
-    "Marca lo que quieras instalar. Puedes desmarcar lo que no quieras.\n(El selector de fondos ya es obligatorio y se instalará sí o sí.)" \
-    "kitty"        "Kitty + mi configuración idéntica (atajos/tema) (Ctrl+Enter)" on \
-    "kde_layout"   "Layout paneles/barras/relojes/widgets como mi máquina" on \
-    "global_theme" "Tema global (Ant-Dark, Darkly, iconos, cursor, splash)" on \
-    "polonium"     "Polonium tiling KWin (ventanas en mosaico, no una encima de otra)" on \
-    "kdeconfigs"   "Aplicar configs KDE seguras (atajos/kwin/input/session/power)" on \
-    "dolphin"      "Dolphin (gestor de archivos, Meta+E)" on \
-    "glassy_music" "Glassy Music (NanKill) + atajo Ctrl+Shift+X" on \
-    "wallpapers"   "Descargar mis wallpapers (release del repo)" on \
-    "zsh"          "Zsh + Powerlevel10k + mi config completa de terminal" on \
-    "cli"          "Utilidades CLI (fastfetch, eza, bat, lsd, fzf)" on \
-    "brave"        "Brave browser (Alt+R)" on \
-    "spectacle"    "Spectacle (capturas de pantalla KDE)" on \
-  ) || selected=""
+  if [[ "$AUTO" == "1" ]]; then
+    log "== MODO AUTO (sin prompts): instalando selector obligatorio + todos los componentes =="
+    selected="$(printf '%s\n' "${ALL_COMPONENTS[@]}")"
+    # Allow excluding components via SKIP_COMPONENTS="brave,wallpapers"
+    if [[ -n "${SKIP_COMPONENTS:-}" ]]; then
+      local filtered=() item
+      for item in "${ALL_COMPONENTS[@]}"; do
+        if [[ ",${SKIP_COMPONENTS}," != *",${item},"* ]]; then filtered+=("$item"); fi
+      done
+      selected="$(printf '%s\n' "${filtered[@]}")"
+    fi
+  else
+    info_box "Dotfiles KDE Plasma" "Se detectó gestor: ${PM}.\n\nSe instalará SIEMPRE (obligatorio, no desmarcable):\n- Selector de fondos (Waywallen + scripts + colores Material You)\n- Atajo: Ctrl+Meta (selector de fondos)\n- Atajo: Meta+E (Dolphin, gestor de archivos)\n\nLuego podrás elegir (preseleccionado) qué más instalar."
+
+    # Mandatory block (cannot be deselected)
+    if ! yesno "Obligatorio" "Instalar ahora el selector de fondos y sus dependencias (OBLIGATORIO)?\n\nEsto NO se puede desmarcar porque tus scripts lo necesitan."; then
+      info_box "Cancelado" "No se instaló nada. (El bloque del selector de fondos es obligatorio)."
+      exit 0
+    fi
+
+    # Optional selectable items
+    selected=$(checklist "Componentes opcionales (preseleccionados)" \
+      "Marca lo que quieras instalar. Puedes desmarcar lo que no quieras.\n(El selector de fondos ya es obligatorio y se instalará sí o sí.)" \
+      "kitty"        "Kitty + mi configuración idéntica (atajos/tema) (Ctrl+Enter)" on \
+      "kde_layout"   "Layout paneles/barras/relojes/widgets como mi máquina" on \
+      "global_theme" "Tema global (Ant-Dark, Darkly, iconos, cursor, splash)" on \
+      "polonium"     "Polonium tiling KWin (ventanas en mosaico, no una encima de otra)" on \
+      "kdeconfigs"   "Aplicar configs KDE seguras (atajos/kwin/input/session/power)" on \
+      "dolphin"      "Dolphin (gestor de archivos, Meta+E)" on \
+      "glassy_music" "Glassy Music (NanKill) + atajo Ctrl+Shift+X" on \
+      "wallpapers"   "Descargar mis wallpapers (release del repo)" on \
+      "zsh"          "Zsh + Powerlevel10k + mi config completa de terminal" on \
+      "cli"          "Utilidades CLI (fastfetch, eza, bat, lsd, fzf)" on \
+      "brave"        "Brave browser (Alt+R)" on \
+      "spectacle"    "Spectacle (capturas de pantalla KDE)" on \
+    ) || selected=""
+  fi
 
   # Always install mandatory
   install_wallpaper_selector
@@ -670,7 +725,12 @@ main() {
   if echo "$selected" | grep -qx "spectacle"; then install_spectacle; fi
   if echo "$selected" | grep -qx "wallpapers"; then download_wallpapers; fi
 
-  info_box "Listo" "Instalación terminada.\n\nAtajos:\n- Ctrl+Meta: selector de fondos (Waywallen)\n- Meta+E: Dolphin (archivos)\n- Ctrl+Enter: Kitty (terminal)\n- Ctrl+Shift+X: Glassy Music (si lo instalaste)\n\nRecomendado: cierra sesión y vuelve a entrar para aplicar paneles/tema/atajos.\nSi instalaste Waywallen, ábrelo una vez para indexar tus wallpapers.\nLog: $LOG_FILE"
+  local done_msg="Instalación terminada.\n\nAtajos:\n- Ctrl+Meta: selector de fondos (Waywallen)\n- Meta+E: Dolphin (archivos)\n- Ctrl+Enter: Kitty (terminal)\n- Ctrl+Shift+X: Glassy Music (si lo instalaste)\n\nRecomendado: cierra sesión y vuelve a entrar para aplicar paneles/tema/atajos.\nSi instalaste Waywallen, ábrelo una vez para indexar tus wallpapers.\nLog: $LOG_FILE"
+  if [[ "$AUTO" == "1" ]]; then
+    log "== $done_msg"
+  else
+    info_box "Listo" "$done_msg"
+  fi
 }
 
 main "$@"

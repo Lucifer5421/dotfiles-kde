@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Wrapper portable: lanza selector y aplica colores Material You al cambiar.
 set -euo pipefail
+[[ -f "$HOME/.local/lib/dotfiles-kde/askpass.sh" ]] && source "$HOME/.local/lib/dotfiles-kde/askpass.sh"
 CFG="$HOME/.var/app/org.waywallen.waywallen/config/waywallen/config.toml"
 
 have() { command -v "$1" >/dev/null 2>&1; }
