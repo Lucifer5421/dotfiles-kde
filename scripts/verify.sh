@@ -149,7 +149,15 @@ if have qdbus6 || have qdbus; then
     'var ds = desktops(); for (var i = 0; i < ds.length; i++) print(ds[i].wallpaperPlugin);' 2>/dev/null || true)"
   WW_LOG="${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-selector.log"
   RENDERER_BROKEN=0
-  if [[ -f "$WW_LOG" ]] && grep -qE 'ww_bridge_pool_create failed|retained start failed|drm render-node query failed' "$WW_LOG"; then
+  if [[ -f "${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-renderer-broken" ]]; then
+    RENDERER_BROKEN=1
+  fi
+  for f in "$WW_LOG" /tmp/ww-daemon.log; do
+    if [[ -f "$f" ]] && grep -qE 'ww_bridge_pool_create failed|retained start failed|drm render-node query failed|drm_render_fd=-1' "$f" 2>/dev/null; then
+      RENDERER_BROKEN=1
+    fi
+  done
+  if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
     RENDERER_BROKEN=1
   fi
   FALLBACK_IMG=""

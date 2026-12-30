@@ -505,9 +505,30 @@ install_safe_kde_configs() {
   apply_shortcuts
 }
 
+# Detecta si el renderer de Waywallen no puede funcionar (VM/sin DRM render node).
+waywallen_renderer_broken() {
+  if [ -f "${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-renderer-broken" ]; then
+    return 0
+  fi
+  local f
+  for f in "${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-selector.log" /tmp/ww-daemon.log; do
+    if [ -f "$f" ] && grep -qE 'ww_bridge_pool_create failed|retained start failed|drm render-node query failed|drm_render_fd=-1' "$f" 2>/dev/null; then
+      touch "${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-renderer-broken" 2>/dev/null || true
+      return 0
+    fi
+  done
+  if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
+    return 0
+  fi
+  return 1
+}
+
 # Aplicar el plugin de wallpaper Waywallen a los desktops actuales
 # (en caliente; persiste porque plasmashell vuelve a escribir la config al sync).
+# Si el renderer no funciona (VM), NO se restaura: el fallback de
+# org.kde.image aplica la imagen seleccionada.
 ensure_waywallen_plugin() {
+  waywallen_renderer_broken && return 0
   local qdbus
   qdbus="$(command -v qdbus6 || command -v qdbus || true)"
   [[ -n "$qdbus" ]] || return 0

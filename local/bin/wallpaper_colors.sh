@@ -98,9 +98,39 @@ elif [ ! -f "$IMG" ] && [ -f "$PREVIEW" ]; then
 fi
 [ -f "$IMG" ] || exit 1
 
+# Detecta si el renderer de Waywallen no puede funcionar (VM/sin DRM render node).
+# Señales: marcador manual, logs con firma de fallo, ausencia de nodo
+# de render DRM y heurística llvmpipe + drm_render_fd=-1.
+waywallen_renderer_broken() {
+  # Marcador manual/automatico (VM donde Waywallen no puede pintar aunque exista /dev/dri/renderD*).
+  if [ -f "${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-renderer-broken" ]; then
+    return 0
+  fi
+  local f
+  for f in "${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-selector.log" /tmp/ww-daemon.log; do
+    if [ -f "$f" ] && grep -qE 'ww_bridge_pool_create failed|retained start failed|drm render-node query failed|drm_render_fd=-1' "$f" 2>/dev/null; then
+      # Firma encontrada: marcar de forma persistente.
+      touch "${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-renderer-broken" 2>/dev/null || true
+      return 0
+    fi
+  done
+  # Sin nodo de render DRM no hay renderer Vulkan usable (típico en VirtualBox).
+  if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
+    return 0
+  fi
+  # Heurística: llvmpipe + drm_render_fd=-1 (render software sin nodo DRM usable).
+  if [ -f /tmp/ww-daemon.log ] && grep -q 'llvmpipe' /tmp/ww-daemon.log 2>/dev/null && grep -q 'drm_render_fd=-1' /tmp/ww-daemon.log 2>/dev/null; then
+    return 0
+  fi
+  return 1
+}
+
 # Restaurar plugin de Waywallen si Plasma volvió al fondo estático,
 # para que la imagen seleccionada se muestre siempre en el escritorio.
+# Si el renderer de Waywallen no funciona (VM), NO se restaura: el
+# fallback de org.kde.image aplica la imagen seleccionada.
 ensure_waywallen_plugin() {
+  waywallen_renderer_broken && return 0
   local qdbus
   qdbus="$(command -v qdbus6 || command -v qdbus || true)"
   [[ -n "$qdbus" ]] || return 0
@@ -113,16 +143,12 @@ for (var i = 0; i < ds.length; i++) {
 }
 ensure_waywallen_plugin
 
-# En máquinas sin nodo DRM/Vulkan usable (p. ej. VirtualBox), el renderer de
-# Waywallen falla y el fondo NO cambia aunque el ID se haya aplicado. En ese
-# caso aplicamos la imagen directamente a Plasma (org.kde.image) para que la
+# En máquinas donde el renderer de Waywallen no puede funcionar (VM/sin
+# GPU), el fondo NO cambia aunque el ID se haya aplicado. En ese caso
+# aplicamos la imagen directamente a Plasma (org.kde.image) para que la
 # selección siempre se muestre en el escritorio.
 apply_direct_wallpaper_fallback() {
-  local ww_log="${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-selector.log"
-  [ -f "$ww_log" ] || return 0
-  if ! tail -n 200 "$ww_log" | grep -qE 'ww_bridge_pool_create failed|retained start failed|drm render-node query failed'; then
-    return 0
-  fi
+  waywallen_renderer_broken || return 0
   local qdbus
   qdbus="$(command -v qdbus6 || command -v qdbus || true)"
   [ -n "$qdbus" ] || return 0

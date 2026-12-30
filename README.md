@@ -55,6 +55,8 @@ Scripts en `local/bin/`:
 
 > Nota: Waywallen se instala por Flatpak (Flathub). En distros no-Arch, `kde-material-you-colors` puede instalarse vía `pip --user`.
 
+> **VM / GPU sin renderer de Waywallen:** si el renderer de Waywallen no puede funcionar (VM, sin GPU/Vulkan usable), los scripts detectan la firma de fallo (`ww_bridge_pool_create failed`, `retained start failed`, `drm render-node query failed`, `drm_render_fd=-1`), crean el marcador `~/.cache/waywallen-renderer-broken`, y aplican el wallpaper seleccionado con el plugin nativo de Plasma `org.kde.image` (grupo de configuración `['Wallpaper','org.kde.image','General']`) en vez de forzar `org.waywallen.kde`. Así la selección se ve siempre en el escritorio, con los colores Material You aplicados igualmente.
+
 ## 📦 Qué incluye
 
 - `config/kitty/` — mi configuración **completa** de Kitty (como mi máquina): `kitty.conf` + `kde.conf` + `rice.conf` + `session-config.sh` + `colors.conf` + `current-theme.conf` (YsDark, opacidad 0.65, fuente FantasqueSansM Nerd Font Mono 14, cursor/beam+trail, tabs powerline, scrollback, atajos, shell zsh).

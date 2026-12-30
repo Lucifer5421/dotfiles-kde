@@ -30,10 +30,31 @@ install_pkgs() {
   esac
 }
 
+# Detecta si el renderer de Waywallen no puede funcionar (VM/sin DRM render node).
+waywallen_renderer_broken() {
+  if [ -f "${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-renderer-broken" ]; then
+    return 0
+  fi
+  local f
+  for f in "${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-selector.log" /tmp/ww-daemon.log; do
+    if [ -f "$f" ] && grep -qE 'ww_bridge_pool_create failed|retained start failed|drm render-node query failed|drm_render_fd=-1' "$f" 2>/dev/null; then
+      touch "${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-renderer-broken" 2>/dev/null || true
+      return 0
+    fi
+  done
+  if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
+    return 0
+  fi
+  return 1
+}
+
 # Si el daemon de Waywallen se reinicia, Plasma puede volver al plugin
 # estático (org.kde.image): la imagen seleccionada se aplica en la BD pero
 # NO se muestra en el escritorio. Restaurar el plugin garantiza que se vea.
+# Si el renderer no funciona (VM), NO se restaura: el fallback de
+# org.kde.image aplica la imagen seleccionada.
 ensure_waywallen_plugin() {
+  waywallen_renderer_broken && return 0
   local qdbus
   qdbus="$(command -v qdbus6 || command -v qdbus || true)"
   [[ -n "$qdbus" ]] || return 0
@@ -104,6 +125,8 @@ pkill -f "select_wallpaper_watch" 2>/dev/null || true
       [ -n "$qdbus" ] || return 0
       local log="${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-selector.log"
       grep -qE "ww_bridge_pool_create failed|retained start failed" "$log" 2>/dev/null && return 0
+      [ -f "${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-renderer-broken" ] && return 0
+      if ! ls /dev/dri/renderD* >/dev/null 2>&1; then return 0; fi
       "$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
 var ds = desktops();
 for (var i = 0; i < ds.length; i++) {
@@ -131,7 +154,8 @@ flatpak run org.waywallen.waywallen >> "$WW_LOG" 2>&1 &
 WW_PID=$!
 sleep 4
 if tail -n 80 "$WW_LOG" | grep -qE 'ww_bridge_pool_create failed|retained start failed'; then
-  echo "Waywallen renderer no disponible (sin DRM/Vulkan): usando selector de panal." >&2
+  echo "Waywallen renderer no disponible (sin DRM/Vulkan): usando selector de panel." >&2
+  touch "${XDG_CACHE_HOME:-$HOME/.cache}/waywallen-renderer-broken" 2>/dev/null || true
   flatpak kill org.waywallen.waywallen >/dev/null 2>&1 || true
   kill "$WW_PID" 2>/dev/null || true
   exec "$HOME/.local/bin/wallpaper_picker.sh"

@@ -47,8 +47,37 @@ CONFIG_PATH = os.path.join(
 )
 
 
+RENDERER_BROKEN_SIGNATURES = (
+    "ww_bridge_pool_create failed",
+    "retained start failed",
+    "drm render-node query failed",
+    "drm_render_fd=-1",
+)
+
+
+def _renderer_broken_marker_path():
+    return os.path.join(
+        os.environ.get("XDG_CACHE_HOME", os.path.join(HOME, ".cache")),
+        "waywallen-renderer-broken",
+    )
+
+
+def mark_renderer_broken():
+    """Marca de forma persistente que el renderer de Waywallen no funciona."""
+    try:
+        path = _renderer_broken_marker_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("broken\n")
+    except OSError:
+        pass
+
+
 def waywallen_renderer_broken():
     """True si el renderer Vulkan/DRM de Waywallen falló (VM / sin GPU)."""
+    # Marcador manual/automatico (VM donde Waywallen no puede pintar aunque exista /dev/dri/renderD*).
+    if os.path.isfile(_renderer_broken_marker_path()):
+        return True
     log_path = os.path.join(
         os.environ.get("XDG_CACHE_HOME", os.path.join(HOME, ".cache")),
         "waywallen-selector.log",
@@ -56,16 +85,25 @@ def waywallen_renderer_broken():
     try:
         with open(log_path, "r", errors="replace") as f:
             tail = f.read()[-20000:]
-        return any(
-            s in tail
-            for s in (
-                "ww_bridge_pool_create failed",
-                "retained start failed",
-                "drm render-node query failed",
-            )
-        )
+        if any(s in tail for s in RENDERER_BROKEN_SIGNATURES):
+            mark_renderer_broken()
+            return True
     except OSError:
-        return False
+        pass
+    # También revisar el log del daemon de Waywallen.
+    try:
+        with open("/tmp/ww-daemon.log", "r", errors="replace") as f:
+            tail = f.read()[-20000:]
+        if any(s in tail for s in RENDERER_BROKEN_SIGNATURES):
+            mark_renderer_broken()
+            return True
+    except OSError:
+        pass
+    # Sin nodo de render DRM no hay renderer Vulkan usable.
+    if not glob.glob("/dev/dri/renderD*"):
+        mark_renderer_broken()
+        return True
+    return False
 
 
 def ensure_waywallen_plugin():
@@ -946,6 +984,14 @@ class WallpaperPicker:
                 "ApplyById falló (rc=%s); aplicando fallback directo: %s",
                 result.returncode, result.stderr.strip(),
             )
+            # Si el fallo es del renderer (firma en la salida), marcar el
+            # modo fallback para el resto de la maquina (org.kde.image).
+            blob = (result.stderr or "") + (result.stdout or "")
+            if any(sig in blob for sig in RENDERER_BROKEN_SIGNATURES):
+                mark_renderer_broken()
+                logging.info(
+                    "Renderer de Waywallen roto detectado; marcado marker"
+                )
         else:
             logging.info("busctl OK: %s", result.stdout.strip())
             # Si el daemon se reinició, Plasma puede haber vuelto al fondo estático
