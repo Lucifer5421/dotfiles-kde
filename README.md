@@ -190,7 +190,7 @@ Ver [`packages/apps-installed.md`](packages/apps-installed.md) y las listas expo
 - Pensado para **KDE Plasma sobre Wayland/X11**.
 - **Cierra sesión y vuelve a entrar** después de instalar (para aplicar paneles, tema, atajos y tiling).
 - **Ventanas una encima de otra:** instala/marca la opción **Polonium (tiling KWin)** y luego cierra sesión. (En Arch: `kwin-polonium-git`).
-- **`Ctrl+Meta` no abre el selector:** verifica que existen `~/.local/bin/select_wallpaper.sh` y `~/.local/share/applications/net.local.select_wallpaper.sh.desktop`; si falta, vuelve a ejecutar `./install.sh` y re-login.
+- **`Ctrl+Meta` no abre el selector:** verifica que existen `~/.local/bin/wallpaper_picker.sh` y `~/.local/share/applications/net.local.wallpaper_picker.sh.desktop`; si falta, vuelve a ejecutar `./install.sh` y re-login.
 - **No se ven relojes/widgets del panel:** la opción “Layout paneles/barras/relojes/widgets” copia los plasmoids incluidos en `config/plasma/plasmoids/` a `~/.local/share/plasma/plasmoids/`. Requiere re-login.
 - **No se ven wallpapers:** ejecuta `./scripts/download-wallpapers.sh ~/Pictures/Wallpapers` (o márcalo en el instalador) y abre Waywallen una vez para indexar.
 - **Falta alguna dependencia/app:** el instalador y los scripts intentan detectar lo que falta y **te ofrecen instalarlo** (flatpak, Waywallen, sqlite, ImageMagick, kde-material-you-colors, curl/unzip, etc.). Necesitas internet y `sudo`.

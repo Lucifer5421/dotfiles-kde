@@ -373,10 +373,25 @@ install_wallpaper_selector() {
   mkdir -p "$HOME/.config/autostart"
   install -m 0644 "$REPO_DIR/config/autostart/org.waywallen.waywallen.desktop" "$HOME/.config/autostart/org.waywallen.waywallen.desktop"
 
-  # apply shortcut now (Meta+Ctrl) and Meta+E for dolphin
+  # apply shortcut now (Meta+Control) and Meta+E for dolphin
   apply_shortcuts
 
-  log "Selector de fondos instalado. Atajo: Ctrl+Meta"
+  log "Selector de fondos instalado. Atajo: Ctrl+Meta (selector de panal)"
+}
+
+# Actualizar en vivo (D-Bus, sin reiniciar la sesión) los atajos de los
+# componentes que ya existen en el registro de kglobalacceld. setForeignShortcutKeys
+# solo modifica componentes existentes (findAction devuelve nullptr si no).
+# - net.local.wallpaper_picker.sh.desktop -> _launch = Meta+Control (código Qt 285212705)
+# - net.local.select_wallpaper.sh.desktop -> sin teclas (el atajo apunta al panal)
+kglobalaccel_live_update() {
+  command -v busctl >/dev/null 2>&1 || return 0
+  # Meta+Control normalizado = 0x11000021 = 285212705 (ver Qt: Meta+Control)
+  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel \
+    setForeignShortcutKeys 'asa(ai)' 4 net.local.wallpaper_picker.sh.desktop _launch "Selector de fondos" net.local.wallpaper_picker.sh.desktop 1 1 285212705 2>/dev/null || true
+  # array vacío (0 elementos) -> a(t) keys = {}
+  busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel \
+    setForeignShortcutKeys 'asa(ai)' 4 net.local.select_wallpaper.sh.desktop _launch "Selector de fondos (Waywallen)" net.local.select_wallpaper.sh.desktop 0 2>/dev/null || true
 }
 
 apply_shortcuts() {
@@ -395,8 +410,8 @@ apply_shortcuts() {
   if [[ ${#kw[@]} -gt 0 ]]; then
     log "Aplicando atajos de teclado (KDE)..."
     "${kw[@]}" --file kglobalshortcutsrc --group services --group org.kde.dolphin.desktop --key _launch "Meta+E" || true
-    # Selector de fondos (Ctrl+Meta) via .desktop
-    "${kw[@]}" --file kglobalshortcutsrc --group services --group net.local.select_wallpaper.sh.desktop --key _launch "Meta+Ctrl" || true
+    # Selector de fondos (Ctrl+Meta) via .desktop (apunta al panal)
+    "${kw[@]}" --file kglobalshortcutsrc --group services --group net.local.wallpaper_picker.sh.desktop --key _launch "Meta+Control" || true
     # Kitty (Ctrl+Enter)
     "${kw[@]}" --file kglobalshortcutsrc --group services --group kitty.desktop --key _launch "Ctrl+Return" || true
     # Glassy Music (Ctrl+Shift+X)
@@ -408,23 +423,31 @@ apply_shortcuts() {
   fi
 
   # Reinstalar el archivo completo para garantizar que todos los grupos
-  # (incluido [services][net.local.select_wallpaper.sh.desktop] y
+  # (incluido [services][net.local.wallpaper_picker.sh.desktop] y
   # [services][org.kde.dolphin.desktop]) estén presentes.
   if [[ -f "$REPO_DIR/config/kde/kglobalshortcutsrc" ]]; then
     install -m 0644 "$REPO_DIR/config/kde/kglobalshortcutsrc" "$HOME/.config/kglobalshortcutsrc"
   fi
 
-  # .desktop for wallpaper selector shortcut target
+  # .desktop for the wallpaper picker launcher (Ctrl+Meta target)
   mkdir -p "$HOME/.local/share/applications"
-  cat > "$HOME/.local/share/applications/net.local.select_wallpaper.sh.desktop" <<EOF
+  cat > "$HOME/.local/share/applications/net.local.wallpaper_picker.sh.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Selector de fondos (Waywallen)
-Exec=$HOME/.local/bin/select_wallpaper.sh
+Name=Selector de fondos
+Exec=$HOME/.local/bin/wallpaper_picker.sh
 Icon=preferences-desktop-wallpaper
+NoDisplay=true
 Terminal=false
 Categories=Utility;
+StartupNotify=false
+X-KDE-GlobalAccel-CommandShortcut=true
+X-KDE-Shortcuts=Meta+Control
 EOF
+
+  # Limpiar el launcher viejo que apuntaba a select_wallpaper.sh
+  # (el atajo Ctrl+Meta ahora apunta al panal, no a Waywallen UI).
+  rm -f "$HOME/.local/share/applications/net.local.select_wallpaper.sh.desktop"
 
   # Ensure kitty.desktop exists for the shortcut (some distros name it org.kde.kitty.desktop)
   if [[ ! -f "$HOME/.local/share/applications/kitty.desktop" ]] && ! command -v kitty >/dev/null 2>&1; then
@@ -441,20 +464,16 @@ Categories=System;TerminalEmulator;
 EOF
   fi
 
-  # reload shortcuts if possible (Plasma 6 / 5)
-  # Plasma 6 kglobalaccel has no reloadConfig(); toggling blockGlobalShortcuts
-  # forces settings reload without restarting the session.
-  if have qdbus6; then
-    qdbus6 org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.blockGlobalShortcuts true >/dev/null 2>&1 || true
-    qdbus6 org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.blockGlobalShortcuts false >/dev/null 2>&1 || true
+  # Recargar ksycoca para que KWin detecte los .desktop nuevos con
+  # X-KDE-Shortcuts (y cree los componentes de servicios en caliente).
+  # No sirve de reload para atajos ya cargados; en Plasma 6 KWin recarga
+  # mediante KSycoca::databaseChanged -> refreshServices().
+  if have kbuildsycoca6; then
+    kbuildsycoca6 </dev/null 2>/dev/null || true
   fi
-  if have qdbus; then
-    qdbus org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.blockGlobalShortcuts true >/dev/null 2>&1 || true
-    qdbus org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.blockGlobalShortcuts false >/dev/null 2>&1 || true
-  fi
-  if have systemctl; then
-    systemctl --user restart plasma-kglobalaccel.service >/dev/null 2>&1 ||       systemctl --user restart plasma-kglobalaccel6.service >/dev/null 2>&1 || true
-  fi
+
+  # Actualizar en vivo (D-Bus) los atajos ya cargados en KWin.
+  kglobalaccel_live_update
 }
 
 install_kitty_config() {
@@ -486,8 +505,47 @@ install_safe_kde_configs() {
   apply_shortcuts
 }
 
+# Aplicar el plugin de wallpaper Waywallen a los desktops actuales
+# (en caliente; persiste porque plasmashell vuelve a escribir la config al sync).
+ensure_waywallen_plugin() {
+  local qdbus
+  qdbus="$(command -v qdbus6 || command -v qdbus || true)"
+  [[ -n "$qdbus" ]] || return 0
+  "$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+var ds = desktops();
+for (var i = 0; i < ds.length; i++) {
+  if (ds[i].wallpaperPlugin !== "org.waywallen.kde") ds[i].wallpaperPlugin = "org.waywallen.kde";
+}
+' >/dev/null 2>&1 || true
+}
+
+# Detener plasmashell (systemctl --user stop o pkill como fallback).
+stop_plasmashell() {
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user stop plasma-plasmashell.service >/dev/null 2>&1 || true
+  elif command -v pkill >/dev/null 2>&1; then
+    pkill -x plasmashell >/dev/null 2>&1 || true
+  fi
+}
+
+# Reiniciar plasmashell (systemctl --user start, kstart o setsid como fallback).
+start_plasmashell() {
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user start plasma-plasmashell.service >/dev/null 2>&1 || true
+  elif command -v kstart >/dev/null 2>&1; then
+    kstart plasmashell >/dev/null 2>&1 || true
+  elif command -v setsid >/dev/null 2>&1; then
+    setsid plasmashell >/dev/null 2>&1 &
+  fi
+}
+
 install_kde_layout() {
   log "== Aplicando layout de paneles/barras/relojes (como mi máquina) =="
+  # Detener plasmashell antes de escribir la config de paneles: en Plasma 6,
+  # plasmashell guarda el layout en memoria y lo vuelve a escribir sobre los
+  # archivos al sincronizar o al cerrar sesión, lo que pisa los archivos
+  # copiados (por eso el plugin org.waywallen.kde no quedaba activo).
+  stop_plasmashell
   mkdir -p "$HOME/.config"
   for f in plasma-org.kde.plasma.desktop-appletsrc plasmashellrc plasmarc; do
     if [[ -f "$REPO_DIR/config/kde/$f" ]]; then
@@ -506,11 +564,19 @@ install_kde_layout() {
     mkdir -p "$HOME/.local/share/plasma/wallpapers"
     cp -r "$REPO_DIR/config/plasma/wallpapers/org.waywallen.kde" "$HOME/.local/share/plasma/wallpapers/" 2>/dev/null || true
   fi
+  # Reiniciar plasmashell para que lea el layout desde disco.
+  start_plasmashell
+  # Aplicar el plugin de wallpaper Waywallen en vivo en los desktops actuales.
+  ensure_waywallen_plugin
   log "Layout aplicado. Cierra sesión y vuelve a entrar para verlo completo."
 }
 
 install_global_theme() {
   log "== Aplicando tema global/apariencia (como mi máquina) =="
+  # Esta función escribe plasmarc/plasmashellrc (config de plasma que
+  # plasmashell puede sobrescribir desde memoria), así que se detiene
+  # y se reinicia plasmashell alrededor de la escritura.
+  stop_plasmashell
   mkdir -p "$HOME/.config" "$HOME/.config/gtk-3.0"
   for f in kdeglobals plasmarc plasmashellrc ksplashrc kcminputrc kwinrc; do
     if [[ -f "$REPO_DIR/config/kde/$f" ]]; then
@@ -541,6 +607,7 @@ install_global_theme() {
     cp -r "$REPO_DIR/config/icons/Vivid-Glassy-Dark-Icons" "$HOME/.local/share/icons/" 2>/dev/null || true
   fi
 
+  start_plasmashell
   log "Tema global aplicado (puede requerir cerrar sesión)."
   log "NOTA: Darkly (decoración/estilo de apps) se instala como paquete si está disponible. Los iconos Vivid-Glassy-Dark pueden venir como pack grande (opcional)."
 }
@@ -733,11 +800,21 @@ main() {
   if echo "$selected" | grep -qx "spectacle"; then install_spectacle; fi
   if echo "$selected" | grep -qx "wallpapers"; then download_wallpapers; fi
   # Registrar biblioteca de wallpapers en Waywallen + permiso Flatpak
-  bash "$HOME/.local/lib/dotfiles-kde/setup_waywallen_library.sh" >/dev/null 2>&1 || true
+  bash "$HOME/.local/lib/dotfiles-kde/setup_waywallen_library.sh" || \
+    log "AVISO: setup_waywallen_library.sh falló (los wallpapers se indexarán al arrancar Waywallen)."
 
-  local done_msg="Instalación terminada.\n\nAtajos:\n- Ctrl+Meta: selector de fondos (Waywallen)\n- Meta+E: Dolphin (archivos)\n- Ctrl+Enter: Kitty (terminal)\n- Ctrl+Shift+X: Glassy Music (si lo instalaste)\n\nRecomendado: cierra sesión y vuelve a entrar para aplicar paneles/tema/atajos.\nSi instalaste Waywallen, ábrelo una vez para indexar tus wallpapers.\nLog: $LOG_FILE"
+  local done_msg="Instalación terminada.
+
+Atajos:
+- Ctrl+Meta: selector de panal (wallpaper_picker.sh)
+- Meta+E: Dolphin (archivos)
+- Ctrl+Return: Kitty (terminal)
+- Ctrl+Shift+X: Glassy Music (si lo instalaste)
+
+Recomendado: cierra sesión y vuelve a entrar para aplicar paneles/tema/atajos.
+Log: $LOG_FILE"
   if [[ "$AUTO" == "1" ]]; then
-    printf "%s\n" "== $done_msg"
+    printf '%s\n' "$done_msg"
   else
     info_box "Listo" "$done_msg"
   fi
